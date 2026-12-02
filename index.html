@@ -92,6 +92,7 @@ body #farmsie-menu h2 {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Sacred Grace Coloring — Bible Coloring Club</title>
+    <link rel="alternate" type="application/rss+xml" title="Sacred Grace — New Coloring Pages" href="/rss.xml">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 body {
@@ -410,6 +411,11 @@ data-color="rgba(93,64,55,255)">
             27: "jesus_carries_cross.png",
             28: "saint_michael_archangel.png",
         };
+        // Allow email subscribers to open the exact coloring page shared in a newsletter.
+        const requestedPage = new URLSearchParams(window.location.search).get('page');
+        if (requestedPage !== null && Object.prototype.hasOwnProperty.call(pageImages, requestedPage)) {
+            currentPage = Number(requestedPage);
+        }
         const pageDetails = {"24": {"name": "Mary at the Foot of the Cross", "tags": "virgin mary jesus crucifixion mother sorrow calvary"}, "25": {"name": "The Three Crosses at Calvary", "tags": "jesus crucifixion golgotha thieves three crosses"}, "26": {"name": "Jesus Prays", "tags": "jesus prayer kneeling jerusalem"}, "27": {"name": "Jesus Carries the Cross", "tags": "jesus passion via dolorosa cross"}, "28": {"name": "Saint Michael the Archangel", "tags": "michael archangel angels sword shield spiritual battle"}};
         let selectedColor = [255, 59, 48, 255];
         const baseImage = new Image();
