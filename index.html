@@ -334,6 +334,7 @@ body #canvas-container {bottom:260px;}
     <header>
         <button class="nav-btn" onclick="changePage(-1)">◀ Prev</button>
         <h1 id="page-title">Mary at the Foot of the Cross • 1/5</h1>
+        <a class="sg-join-header sg-join-link" data-join-location="header" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer" aria-label="Join Sacred Grace Bible Coloring Club (opens in new tab)">♡ Join</a>
         <button class="nav-btn" onclick="changePage(1)">Next ▶</button>
     </header>
 
@@ -1241,19 +1242,17 @@ data-color="rgba(93,64,55,255)">
 </style>
 
 <div id="farmsie-menu">
-    <a href="https://t.me/FarmsieBooks"
-   target="_blank"
-   rel="noopener noreferrer"
-   style="display:inline-block; margin:12px 0;
-          padding:12px 18px; border-radius:12px;
-          background:#0088cc; color:white;
-          text-decoration:none; font-size:16px;">
-    💬 Send feedback on Telegram
-    </a>
-
     <h2>✝ Sacred Grace Coloring</h2>
 
     <p>Choose your favorite picture to color!</p>
+
+    <section class="sg-join-panel" aria-label="Join the free coloring club">
+      <p class="sg-join-eyebrow">✝ YOU'RE INVITED</p>
+      <h3>Join My Coloring Club</h3>
+      <p class="sg-join-description">Enjoy Bible coloring pages, Scripture reflections, and peaceful inspiration delivered by email.</p>
+      <a class="sg-join-button sg-join-link" data-join-location="gallery" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer">♡ Join My Coloring Club</a>
+      <p class="sg-join-note">Free to join · No account needed to color or print</p>
+    </section>
 
     <div style="max-width:600px;margin:16px auto;text-align:left;">
       <label for="farmsie-search">Search all coloring pages</label>
@@ -2469,5 +2468,48 @@ body #farmsie-menu .stats-bar {color:#555;}
 body #farmsie-menu .stats-bar span {color:#555;}
 body #farmsie-menu .preview-message {color:#fff!important;}
 </style>
+
+<!-- Sacred Grace email club: opt-in invitation (coloring stays accessible without registration). -->
+<style id="sacred-grace-join-styles">
+body header {gap:8px;}
+body header #page-title {flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body header .sg-join-header {
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  min-height:38px;padding:5px 12px;box-sizing:border-box;
+  border:1px solid #e1bb78;border-radius:20px;background:#6b2d38;color:#fffaf2;
+  font:700 13px/1.2 system-ui,sans-serif;text-decoration:none;white-space:nowrap;
+  text-shadow:none;-webkit-text-stroke:0;
+}
+body #farmsie-menu .sg-join-panel {
+  display:block;box-sizing:border-box;max-width:700px;margin:16px auto 22px;
+  padding:22px 18px;background:#fff;border:1px solid #d8c8a8;border-radius:18px;
+  box-shadow:0 6px 18px rgba(43,35,30,.07);text-align:center;
+}
+body #farmsie-menu .sg-join-eyebrow {margin:0 0 8px;color:#815e42!important;letter-spacing:1.6px;font:700 11px/1.4 system-ui,sans-serif!important;}
+body #farmsie-menu .sg-join-panel h3 {margin:0 0 10px;color:#362c33!important;font:700 clamp(22px,5vw,30px)/1.2 Georgia,serif!important;letter-spacing:-.02em;}
+body #farmsie-menu .sg-join-description {max-width:500px;margin:0 auto 17px;color:#5d5151!important;font:15px/1.5 system-ui,sans-serif!important;}
+body #farmsie-menu .sg-join-button {
+  display:inline-flex;align-items:center;justify-content:center;min-height:46px;
+  box-sizing:border-box;padding:12px 22px;border-radius:12px;background:#1e3a5f;color:#fff!important;
+  font:700 15px/1.3 system-ui,sans-serif;text-decoration:none;text-shadow:none;-webkit-text-stroke:0;
+}
+body #farmsie-menu .sg-join-note {margin:12px 0 0!important;color:#756865!important;font:12px/1.4 system-ui,sans-serif!important;}
+body .sg-join-link:focus-visible {outline:3px solid #b18547;outline-offset:3px;}
+@media(max-width:380px) {
+  body header {padding:8px 6px;gap:5px;}
+  body header .sg-join-header {padding:5px 9px;font-size:12px;}
+  body #farmsie-menu .sg-join-panel {padding:18px 12px;}
+}
+</style>
+<script id="sacred-grace-join-tracking">
+// A click is not a subscription; completed registrations are measured in MailerLite.
+document.querySelectorAll('.sg-join-link').forEach(link=>{
+  link.addEventListener('click',()=>{
+    try { if (typeof window.umami?.track==='function')
+      window.umami.track('Join club clicked',{placement:link.dataset.joinLocation||'unknown'});
+    } catch(error) { console.warn('Could not record Join click',error); }
+  });
+});
+</script>
 </body>
 </html>
