@@ -35,27 +35,8 @@ if(typeof module!=='undefined')module.exports=FarmsieLayerStack;
 <script>window.FarmsieFiles=(()=>{
  const enc=new TextEncoder();
  function download(blob,name){if(!blob)throw Error('Could not create file');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
- // Sacred Grace: brand exported copies only. Never modify the painting canvas or saved progress.
- function watermarkedCanvas(canvas){
-   if (!canvas.width || !canvas.height) throw Error('No picture to export');
-   const out=document.createElement('canvas');
-   const fontSize=Math.max(1,Math.round(canvas.width*0.028));
-   const pad=Math.max(1,Math.round(fontSize*0.65));
-   const footerHeight=2*fontSize+3*pad;
-   out.width=canvas.width; out.height=canvas.height+footerHeight;
-   const c=out.getContext('2d');
-   c.fillStyle='#fff'; c.fillRect(0,0,out.width,out.height);
-   c.drawImage(canvas,0,0);
-   c.fillStyle='#d0d0d0'; c.fillRect(pad,canvas.height+Math.round(pad/2),out.width-2*pad,Math.max(1,Math.round(fontSize/18)));
-   c.fillStyle='#444'; c.textAlign='center'; c.textBaseline='middle';
-   c.font=`600 ${fontSize}px Arial, sans-serif`;
-   c.fillText('Sacred Grace Bible Coloring Club',out.width/2,canvas.height+pad+fontSize/2,out.width-2*pad);
-   c.font=`${fontSize}px Arial, sans-serif`;
-   c.fillText('sacredgracecoloring.github.io',out.width/2,canvas.height+2*pad+1.5*fontSize,out.width-2*pad);
-   return out;
- }
- function blob(canvas){return new Promise((resolve,reject)=>{try{watermarkedCanvas(canvas).toBlob(b=>b?resolve(b):reject(Error('Could not export picture')),'image/png');}catch(e){reject(e);}});}
- function pdf(canvas){const white=watermarkedCanvas(canvas);canvas=white;const binary=atob(white.toDataURL('image/jpeg',.95).split(',')[1]),jpeg=Uint8Array.from(binary,ch=>ch.charCodeAt(0));const scale=Math.min(540/canvas.width,720/canvas.height),w=canvas.width*scale,h=canvas.height*scale,cmd=`q ${w} 0 0 ${h} ${(612-w)/2} ${(792-h)/2} cm /Im0 Do Q`;const parts=[],offsets=[0];let size=0;const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);size+=b.length;};add('%PDF-1.4\n');const object=(id,body)=>{offsets[id]=size;add(`${id} 0 obj\n${body}\nendobj\n`);};object(1,'<< /Type /Catalog /Pages 2 0 R >>');object(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');object(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');offsets[4]=size;add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);add(jpeg);add('\nendstream\nendobj\n');object(5,`<< /Length ${enc.encode(cmd).length} >>\nstream\n${cmd}\nendstream`);const xref=size;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:'application/pdf'});}
+ function blob(canvas){return new Promise((resolve,reject)=>{try{canvas.toBlob(b=>b?resolve(b):reject(Error('Could not export picture')),'image/png');}catch(e){reject(e);}});}
+ function pdf(canvas){const white=document.createElement('canvas');white.width=canvas.width;white.height=canvas.height;const c=white.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,white.width,white.height);c.drawImage(canvas,0,0);const binary=atob(white.toDataURL('image/jpeg',.95).split(',')[1]),jpeg=Uint8Array.from(binary,ch=>ch.charCodeAt(0));const scale=Math.min(540/canvas.width,720/canvas.height),w=canvas.width*scale,h=canvas.height*scale,cmd=`q ${w} 0 0 ${h} ${(612-w)/2} ${(792-h)/2} cm /Im0 Do Q`;const parts=[],offsets=[0];let size=0;const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);size+=b.length;};add('%PDF-1.4\n');const object=(id,body)=>{offsets[id]=size;add(`${id} 0 obj\n${body}\nendobj\n`);};object(1,'<< /Type /Catalog /Pages 2 0 R >>');object(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');object(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');offsets[4]=size;add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);add(jpeg);add('\nendstream\nendobj\n');object(5,`<< /Length ${enc.encode(cmd).length} >>\nstream\n${cmd}\nendstream`);const xref=size;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:'application/pdf'});}
  return {download,blob,pdf};
 })();
 </script>
@@ -436,7 +417,6 @@ data-color="rgba(93,64,55,255)">
             currentPage = Number(requestedPage);
         }
         const pageDetails = {"24": {"name": "Mary at the Foot of the Cross", "tags": "virgin mary jesus crucifixion mother sorrow calvary"}, "25": {"name": "The Three Crosses at Calvary", "tags": "jesus crucifixion golgotha thieves three crosses"}, "26": {"name": "Jesus Prays", "tags": "jesus prayer kneeling jerusalem"}, "27": {"name": "Jesus Carries the Cross", "tags": "jesus passion via dolorosa cross"}, "28": {"name": "Saint Michael the Archangel", "tags": "michael archangel angels sword shield spiritual battle"}};
-        const christmasArt = [{"id": 29, "file": "christmas-isaiah-prophecy.png", "name": "Isaiah’s Prophecy of Christ’s Birth", "tags": "isaiah prophecy advent messiah christmas isaiah 7 14 9 6"}, {"id": 30, "file": "christmas-annunciation.png", "name": "The Annunciation", "tags": "mary gabriel angel advent christmas luke 1 26 38"}, {"id": 31, "file": "christmas-visitation.png", "name": "Mary Visits Elizabeth", "tags": "mary elizabeth visitation advent christmas luke 1 39 56"}, {"id": 32, "file": "christmas-joseph-dream.png", "name": "The Angel Appears to Joseph in a Dream", "tags": "joseph angel dream advent christmas matthew 1 18 25"}, {"id": 33, "file": "christmas-journey-bethlehem.png", "name": "The Journey to Bethlehem", "tags": "mary joseph donkey bethlehem advent christmas luke 2 1 5"}, {"id": 34, "file": "christmas-nativity.png", "name": "The Birth of Jesus", "tags": "nativity jesus mary joseph manger christmas luke 2 6 7"}, {"id": 35, "file": "christmas-angels-shepherds.png", "name": "The Angels Announce the Birth to the Shepherds", "tags": "angels shepherds sheep christmas luke 2 8 14"}, {"id": 36, "file": "christmas-shepherds-visit.png", "name": "The Shepherds Visit Baby Jesus", "tags": "shepherds manger nativity christmas luke 2 15 20"}, {"id": 37, "file": "christmas-magi-journey.png", "name": "The Wise Men Follow the Star", "tags": "magi wise men kings star camels christmas epiphany matthew 2 1 10"}, {"id": 38, "file": "christmas-adoration-magi.png", "name": "The Adoration of the Magi", "tags": "magi wise men kings gifts christmas epiphany matthew 2 11"}];
         let selectedColor = [255, 59, 48, 255];
         const baseImage = new Image();
         let boundaryMask = null;
@@ -699,15 +679,29 @@ data-color="rgba(93,64,55,255)">
             fillRegion(startX, startY, selectedColor);
         });
 
-        // Export a branded copy, leaving the original art and saved progress unchanged.
-        document.getElementById('save-picture-btn').addEventListener('click', async () => {
-            if (!pageReady || !canvas.width || !canvas.height || !boundaryMask) {
+        // Export only the current coloring page, not the surrounding app interface.
+        document.getElementById('save-picture-btn').addEventListener('click', () => {
+            if (!canvas.width || !canvas.height || !boundaryMask) {
                 alert('The coloring page is still loading. Please try again.');
                 return;
             }
-            const name = `Sacred-Grace-Page-${currentPage}.png`;
-            try { FarmsieFiles.download(await FarmsieFiles.blob(canvas), name); }
-            catch { alert('Could not download. Try opening Sacred Grace Coloring in your browser.'); }
+
+            canvas.toBlob((blob) => {
+                if (!blob) {
+                    alert('Could not create the picture. Please try again.');
+                    return;
+                }
+
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `Sacred-Grace-Page-${currentPage}.png`;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                // Keep the blob alive long enough for mobile browsers to begin downloading.
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+            }, 'image/png');
         });
 
         document.getElementById('save-page-pdf').onclick = () => {
@@ -1270,23 +1264,7 @@ data-color="rgba(93,64,55,255)">
       <div id="sg-home-collections"></div>
     </section>
 
-
-    <section id="sg-inspiration" aria-labelledby="sg-inspiration-title" hidden>
-      <p class="sg-inspiration-kicker">FAITH &amp; DAILY INSPIRATION</p>
-      <h3 id="sg-inspiration-title">A moment with God, every day</h3>
-      <p id="sg-inspiration-date"></p>
-      <div class="sg-inspiration-event" id="sg-inspiration-event" hidden>
-        <p id="sg-event-label"></p><h4 id="sg-event-title"></h4><p id="sg-event-copy"></p>
-      </div>
-      <article>
-        <h4 id="sg-article-title">Three ways to prepare your heart for Christmas</h4>
-        <p id="sg-article-intro">Advent invites us to make room for Christ amid the busyness of everyday life.</p>
-        <ol><li id="sg-article-one">Begin your day with a short prayer of hope.</li><li id="sg-article-two">Read a passage of Scripture and reflect on its meaning.</li><li id="sg-article-three">Spend a quiet moment coloring a Bible scene, and offer that time to God.</li></ol>
-        <button type="button" id="sg-inspiration-color">Explore free Bible coloring pages</button>
-      </article>
-      <div class="sg-inspiration-links"><a id="sg-inspiration-readings" href="https://bible.usccb.org/" target="_blank" rel="noopener noreferrer">Today's Mass readings (USCCB) ↗</a><a href="https://bible.usccb.org/readings/calendar" target="_blank" rel="noopener noreferrer">Catholic calendar &amp; saints (USCCB) ↗</a></div>
-    </section>
-
+    <section id="sg-history-entry" aria-label="Faith History"><h3>Faith History &amp; Saints</h3><p>Discover the people, Scripture and stories behind the artwork.</p><a href="history.html">Explore Faith History →</a></section>
     <section class="sg-join-panel" aria-label="Join the free coloring club">
       <p class="sg-join-eyebrow">✝ YOU'RE INVITED</p>
       <h3>Join My Coloring Club</h3>
@@ -1403,25 +1381,23 @@ data-color="rgba(93,64,55,255)">
     const back = oldBack.cloneNode(true);
     oldBack.replaceWith(back);
 
-    // Existing page IDs and saved progress remain unchanged. Christmas artwork is registered only when its image loads.
+    // Only the five scriptural scenes are listed. Historical pages 1–4 are
+    // hidden, not deleted from a visitor's IndexedDB saved progress.
     const categories = [
         { id: 'jesus', name: '✝ Life of Jesus' },
         { id: 'mary', name: '🕊 Virgin Mary' },
-        { id: 'angels', name: '✨ Angels & Archangels' },
-        { id: 'christmas', name: '✦ Advent & Christmas' }
+        { id: 'angels', name: '✨ Angels & Archangels' }
     ];
     const books = [
         { title: 'Life of Jesus', category: 'jesus', pages: [25, 26, 27] },
         { title: 'Mary & the Passion', category: 'mary', pages: [24] },
-        { title: 'Heavenly Angels', category: 'angels', pages: [28] },
-        { title: 'Advent & Christmas', category: 'christmas', pages: [] }
+        { title: 'Heavenly Angels', category: 'angels', pages: [28] }
     ];
 
     function prepareScreen(title, message, backText, backAction) {
         const isHome = title === 'Sacred Grace Coloring';
         menu.classList.toggle('sg-home', isHome);
         document.getElementById('sg-seasonal-hero').hidden = !isHome;
-        document.getElementById('sg-inspiration').hidden = !isHome;
         document.getElementById('sg-home-collections').replaceChildren();
         heading.style.removeProperty('font-size');
         heading.textContent = title;
@@ -1535,33 +1511,6 @@ function createPrayerPanel() {
     show('today');return section;
 }
 
-// Editorial features: selected U.S. calendar dates for December 2026 only.
-// The official daily readings/calendar links continue to work throughout the year.
-function updateInspiration(now, isAdvent, isChristmas) {
-    const set = (id, value) => { document.getElementById(id).textContent = value; };
-    const pad = n => String(n).padStart(2, '0');
-    set('sg-inspiration-date', new Intl.DateTimeFormat('en-US', {dateStyle:'full'}).format(now));
-    document.getElementById('sg-inspiration-readings').href = 'https://bible.usccb.org/bible/readings/' + pad(now.getMonth()+1) + pad(now.getDate()) + String(now.getFullYear()).slice(-2) + '.cfm';
-    const events = [
-      [6, 'Second Sunday of Advent', 'Make room for peace and prepare your heart for Christ.'],
-      [7, 'Saint Ambrose', 'Reflect on the courage to share your faith with wisdom and kindness.'],
-      [8, 'Immaculate Conception of the Blessed Virgin Mary', 'Reflect on Mary’s life of grace and her trust in God.'],
-      [12, 'Our Lady of Guadalupe', 'Take a moment to remember Mary’s loving care and pray for your family.'],
-      [13, 'Third Sunday of Advent', 'Rejoice in the hope of Christ’s coming.'],
-      [20, 'Fourth Sunday of Advent', 'Prepare to welcome Jesus with a generous and peaceful heart.'],
-      [25, 'Christmas: The Nativity of the Lord', 'Celebrate the birth of Jesus with gratitude and joy.'],
-      [27, 'The Holy Family', 'Pray for the people you love and practice patience at home.']
-    ];
-    const event = now.getFullYear() === 2026 && now.getMonth() === 11 ? events.find(e => e[0] >= now.getDate()) : undefined;
-    document.getElementById('sg-inspiration-event').hidden = !event;
-    if (event) {
-        set('sg-event-label', event[0] === now.getDate() ? 'TODAY’S FEATURE' : 'COMING UP · DECEMBER ' + event[0]);
-        set('sg-event-title', event[1]); set('sg-event-copy', event[2]);
-    }
-    const article = isAdvent ? ['Three ways to prepare your heart for Christmas','Advent invites us to make room for Christ amid the busyness of everyday life.','Begin your day with a short prayer of hope.','Read a passage of Scripture and reflect on its meaning.','Spend a quiet moment coloring a Bible scene, and offer that time to God.'] : isChristmas ? ['Three ways to celebrate the birth of Jesus','Christmas is a time to rejoice in the gift of Christ.','Give thanks for the people in your life.','Read the story of the Nativity in Luke 2.','Share a peaceful moment of Bible coloring with someone you love.'] : ['Three ways to make time for faith each day','A simple daily practice can help you make room for prayer and reflection.','Begin with a short prayer.','Read a passage of Scripture and reflect on its meaning.','Color a Bible scene while reflecting on God’s love.'];
-    ['sg-article-title','sg-article-intro','sg-article-one','sg-article-two','sg-article-three'].forEach((id,i)=>set(id,article[i]));
-}
-
 function showCategories() {
     prepareScreen(
         'Sacred Grace Coloring',
@@ -1595,9 +1544,6 @@ function showCategories() {
         collections.querySelector('button')?.focus({preventScroll:true});
     };
 
-    updateInspiration(now, isAdvent, isChristmas);
-    document.getElementById('sg-inspiration-color').onclick = () => document.getElementById('sg-start-coloring').click();
-
     const wordSearch = document.createElement('a');
     wordSearch.href = 'word-search.html';
     wordSearch.className = 'sacred-word-search';
@@ -1612,7 +1558,7 @@ function showCategories() {
     billboardTitle.textContent = 'Explore Our Coloring Pages';
     billboard.appendChild(billboardTitle);
     const billboardSummary = document.createElement('p');
-    billboardSummary.textContent = Object.keys(pageImages).length + ' biblical coloring pages • Relax, color & reflect';
+    billboardSummary.textContent = totalPages + ' biblical coloring pages • Relax, color & reflect';
     billboard.appendChild(billboardSummary);
     const billboardCollections = document.createElement('div');
     billboardCollections.className = 'farmsie-billboard-collections';
@@ -1632,28 +1578,6 @@ function showCategories() {
     });
     billboard.appendChild(billboardCollections);
     document.getElementById('sg-home-collections').appendChild(billboard);
-    if ((isAdvent || isChristmas) && pageImages[34]) {
-        const feature = document.createElement('section');
-        feature.className = 'sg-christmas-printable';
-        feature.innerHTML = `<p class="sg-christmas-kicker">FEATURED CHRISTMAS PRINTABLE</p><h3></h3><img alt="Nativity coloring page" loading="lazy"><p>Reflect on the birth of Jesus through art. Color online or print this page at home.</p><div class="sg-christmas-actions"><button type="button" class="sg-christmas-color">Color for Free</button><button type="button" class="sg-christmas-pdf">Save Printable PDF</button></div><p class="sg-christmas-status" role="status"></p>`;
-        feature.querySelector('h3').textContent = pageDetails[34].name;
-        const picture = feature.querySelector('img'); picture.src = pageImages[34];
-        feature.querySelector('.sg-christmas-color').onclick = () => {loadBookPage(34); menu.hidden = true;};
-        feature.querySelector('.sg-christmas-pdf').onclick = async () => {
-            const status = feature.querySelector('.sg-christmas-status');
-            const btn = feature.querySelector('.sg-christmas-pdf');
-            btn.disabled = true; status.textContent = 'Preparing your printable…';
-            try {
-                const art = new Image(); art.src = pageImages[34]; await art.decode();
-                const printable = document.createElement('canvas'); printable.width = art.naturalWidth; printable.height = art.naturalHeight;
-                printable.getContext('2d').drawImage(art, 0, 0);
-                FarmsieFiles.download(FarmsieFiles.pdf(printable), 'Sacred-Grace-Nativity.pdf');
-                status.textContent = 'Your printable is ready.';
-            } catch (error) { status.textContent = 'Could not prepare the printable. Please try again.'; }
-            finally { btn.disabled = false; }
-        };
-        document.getElementById('sg-home-collections').appendChild(feature);
-    }
  const preview = document.createElement('section');
 preview.style.cssText = `
 
@@ -1708,9 +1632,8 @@ categoryRow.style.cssText = `
 
     categories.forEach(category => {
         const availableBooks = books.filter(
-            book => book.category === category.id && book.pages.length
+            book => book.category === category.id
         );
-        if (!availableBooks.length) return;
 
         createCard(
             category.name,
@@ -1817,7 +1740,7 @@ return;
         );
 
         books.filter(
-            book => book.category === category.id && book.pages.length
+            book => book.category === category.id
         ).forEach(book => {
 
             createCard(
@@ -1856,6 +1779,18 @@ book.pages.forEach((pageNumber, index) => {
             menu.hidden = true;
         }
     );
+    const historyCard = grid.lastElementChild;
+    const articleIds = {24:'mary',25:'calvary',26:'gethsemane',27:'carrying-cross',28:'michael'};
+    if (articleIds[pageNumber]) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'sg-history-card-wrap';
+        historyCard.replaceWith(wrapper);
+        wrapper.appendChild(historyCard);
+        const story = document.createElement('a');
+        story.href = 'history.html#' + articleIds[pageNumber];
+        story.textContent = 'Read the story →';
+        wrapper.appendChild(story);
+    }
 });
 
     }
@@ -1902,33 +1837,9 @@ book.pages.forEach((pageNumber, index) => {
         if (event.key === 'Escape') { search.value = ''; updateSearch(); }
     });
 
-    // Begin at the category selection screen; register new pictures without broken links.
+    // Begin at the category selection screen.
     showCategories();
-    function checkChristmasImage(file) {
-        return new Promise(resolve => {
-            const art = new Image();
-            const timeout = setTimeout(() => resolve(false), 10000);
-            art.onload = () => { clearTimeout(timeout); resolve(true); };
-            art.onerror = () => { clearTimeout(timeout); resolve(false); };
-            art.src = file;
-        });
-    }
-    Promise.all(christmasArt.map(async item => {
-        if (await checkChristmasImage(item.file)) return item;
-        return null;
-    })).then(available => {
-        const christmasBook = books.find(book => book.category === 'christmas');
-        for (const item of available.filter(Boolean)) {
-            pageImages[item.id] = item.file;
-            pageDetails[item.id] = {name:item.name, tags:item.tags};
-            christmasBook.pages.push(item.id);
-        }
-        totalPages = Object.keys(pageImages).length;
-        if (christmasBook.pages.length && menu.classList.contains('sg-home')) showCategories();
-        if (search.value.trim()) updateSearch();
-        const requested = Number(requestedPage);
-        if (christmasBook.pages.includes(requested)) {loadBookPage(requested); menu.hidden = true;}
-    });
+    if (requestedPage !== null && new URLSearchParams(location.search).get("from") === "history" && Object.prototype.hasOwnProperty.call(pageImages, requestedPage)) menu.hidden = true;
 
 
 })();
@@ -2682,31 +2593,14 @@ body #farmsie-menu #sg-home-collections .farmsie-billboard-collections button {m
 body #farmsie-menu #sg-home-collections .farmsie-billboard-collections button span {font:600 15px/1.2 system-ui,sans-serif!important;}
 body #farmsie-menu .sg-printables-link {display:block;max-width:360px;margin:10px auto 0;box-sizing:border-box;min-height:44px;padding:12px;background:#6b2d38;color:white!important;text-decoration:none;border-radius:10px;font:600 14px/1.4 system-ui,sans-serif;}
 .sg-printables-link:focus-visible {outline:3px solid #b18547;outline-offset:3px;}
-
-#sg-inspiration[hidden], #sg-inspiration-event[hidden] {display:none!important;}
-body #farmsie-menu #sg-inspiration {max-width:700px;margin:0 auto 18px;padding:20px 17px;background:#fff;border:1px solid #d8c8a8;border-radius:14px;text-align:left;box-sizing:border-box;color:#333;font:400 15px/1.55 system-ui,sans-serif;}
-body #farmsie-menu #sg-inspiration p,body #farmsie-menu #sg-inspiration li {color:#39343a!important;font:400 15px/1.55 system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;margin:0 0 10px;}
-body #farmsie-menu #sg-inspiration .sg-inspiration-kicker,body #farmsie-menu #sg-event-label {color:#6b2d38!important;font:700 11px/1.4 system-ui,sans-serif!important;letter-spacing:.09em;}
-body #farmsie-menu #sg-inspiration h3 {color:#1e3a5f!important;font:700 24px/1.25 Georgia,serif!important;margin:0 0 6px;text-shadow:none;-webkit-text-stroke:0;}
-body #farmsie-menu #sg-inspiration h4 {color:#6b2d38;font:700 19px/1.3 Georgia,serif;margin:0 0 8px;}
-body #farmsie-menu #sg-inspiration-date {font-size:13px!important;color:#625b57!important;}
-#sg-inspiration-event {background:#faf7f2;border-left:3px solid #b29460;padding:13px;margin:15px 0;}
-#sg-inspiration article {margin:15px 0;}
-#sg-inspiration ol {padding-left:22px;}
-body #farmsie-menu #sg-inspiration-color {background:#6b2d38;color:white!important;border:0;border-radius:9px;padding:12px;width:100%;min-height:44px;font:600 15px/1.4 system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;cursor:pointer;}
-.sg-inspiration-links {border-top:1px solid #d8c8a8;padding-top:12px;display:flex;flex-wrap:wrap;gap:8px 18px;}
-.sg-inspiration-links a {color:#1e3a5f;font:600 14px/1.5 system-ui,sans-serif;text-decoration:underline;padding:6px 0;}
 </style>
-<style id="sg-christmas-printable-style">
-body #farmsie-menu .sg-christmas-printable {margin:18px 0 0;padding:18px;background:#fffefa;border:1px solid #d8c8a8;border-radius:14px;text-align:center;}
-body #farmsie-menu .sg-christmas-printable h3 {font:700 24px/1.25 Georgia,serif!important;color:#6b2d38!important;margin:6px 0 12px;}
-body #farmsie-menu .sg-christmas-printable p {font:400 15px/1.5 system-ui,sans-serif!important;color:#514743!important;margin:10px 0;}
-body #farmsie-menu .sg-christmas-printable .sg-christmas-kicker {font:700 11px/1.4 system-ui,sans-serif!important;letter-spacing:.08em;color:#815e42!important;}
-.sg-christmas-printable img {display:block;width:100%;max-height:360px;object-fit:contain;background:white;border-radius:8px;}
-.sg-christmas-actions {display:flex;gap:8px;flex-wrap:wrap;}
-body #farmsie-menu .sg-christmas-actions button {flex:1 1 140px;min-height:44px;background:#6b2d38;color:#fff!important;border:0;border-radius:9px;padding:12px;font:600 14px/1.3 system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;}
-body #farmsie-menu .sg-christmas-actions .sg-christmas-pdf {background:#1e3a5f;}
-.sg-christmas-actions button:focus-visible {outline:3px solid #b18547;outline-offset:3px;}
+<style id="sg-history-entry-style">
+#sg-history-entry{max-width:650px;margin:16px auto;padding:18px;box-sizing:border-box;border:1px solid #d8c8a8;border-radius:14px;background:#fff;text-align:left}
+body #farmsie-menu #sg-history-entry h3{font:700 23px/1.25 Georgia,serif!important;color:#1e3a5f!important;margin:0 0 8px;text-shadow:none!important;-webkit-text-stroke:0!important}
+body #farmsie-menu #sg-history-entry p{font:400 15px/1.5 system-ui,sans-serif!important;color:#514b47!important;margin:0 0 12px;text-shadow:none!important;-webkit-text-stroke:0!important}
+#sg-history-entry a,.sg-history-card-wrap>a{display:block;background:#1e3a5f;color:white!important;text-decoration:none;border-radius:9px;padding:12px;text-align:center;font:600 15px/1.4 system-ui,sans-serif}
+.sg-history-card-wrap{min-width:0;display:flex;flex-direction:column;gap:6px}.sg-history-card-wrap .farmsie-picture-card{width:100%;flex:1}.sg-history-card-wrap>a{font-size:13px;background:#6b2d38}
+#sg-history-entry a:focus-visible,.sg-history-card-wrap>a:focus-visible{outline:3px solid #b18547;outline-offset:3px}
 </style>
 </body>
 </html>
