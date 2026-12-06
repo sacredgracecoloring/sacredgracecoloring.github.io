@@ -35,8 +35,27 @@ if(typeof module!=='undefined')module.exports=FarmsieLayerStack;
 <script>window.FarmsieFiles=(()=>{
  const enc=new TextEncoder();
  function download(blob,name){if(!blob)throw Error('Could not create file');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
- function blob(canvas){return new Promise((resolve,reject)=>{try{canvas.toBlob(b=>b?resolve(b):reject(Error('Could not export picture')),'image/png');}catch(e){reject(e);}});}
- function pdf(canvas){const white=document.createElement('canvas');white.width=canvas.width;white.height=canvas.height;const c=white.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,white.width,white.height);c.drawImage(canvas,0,0);const binary=atob(white.toDataURL('image/jpeg',.95).split(',')[1]),jpeg=Uint8Array.from(binary,ch=>ch.charCodeAt(0));const scale=Math.min(540/canvas.width,720/canvas.height),w=canvas.width*scale,h=canvas.height*scale,cmd=`q ${w} 0 0 ${h} ${(612-w)/2} ${(792-h)/2} cm /Im0 Do Q`;const parts=[],offsets=[0];let size=0;const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);size+=b.length;};add('%PDF-1.4\n');const object=(id,body)=>{offsets[id]=size;add(`${id} 0 obj\n${body}\nendobj\n`);};object(1,'<< /Type /Catalog /Pages 2 0 R >>');object(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');object(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');offsets[4]=size;add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);add(jpeg);add('\nendstream\nendobj\n');object(5,`<< /Length ${enc.encode(cmd).length} >>\nstream\n${cmd}\nendstream`);const xref=size;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:'application/pdf'});}
+ // Sacred Grace: brand exported copies only. Never modify the painting canvas or saved progress.
+ function watermarkedCanvas(canvas){
+   if (!canvas.width || !canvas.height) throw Error('No picture to export');
+   const out=document.createElement('canvas');
+   const fontSize=Math.max(1,Math.round(canvas.width*0.028));
+   const pad=Math.max(1,Math.round(fontSize*0.65));
+   const footerHeight=2*fontSize+3*pad;
+   out.width=canvas.width; out.height=canvas.height+footerHeight;
+   const c=out.getContext('2d');
+   c.fillStyle='#fff'; c.fillRect(0,0,out.width,out.height);
+   c.drawImage(canvas,0,0);
+   c.fillStyle='#d0d0d0'; c.fillRect(pad,canvas.height+Math.round(pad/2),out.width-2*pad,Math.max(1,Math.round(fontSize/18)));
+   c.fillStyle='#444'; c.textAlign='center'; c.textBaseline='middle';
+   c.font=`600 ${fontSize}px Arial, sans-serif`;
+   c.fillText('Sacred Grace Bible Coloring Club',out.width/2,canvas.height+pad+fontSize/2,out.width-2*pad);
+   c.font=`${fontSize}px Arial, sans-serif`;
+   c.fillText('sacredgracecoloring.github.io',out.width/2,canvas.height+2*pad+1.5*fontSize,out.width-2*pad);
+   return out;
+ }
+ function blob(canvas){return new Promise((resolve,reject)=>{try{watermarkedCanvas(canvas).toBlob(b=>b?resolve(b):reject(Error('Could not export picture')),'image/png');}catch(e){reject(e);}});}
+ function pdf(canvas){const white=watermarkedCanvas(canvas);canvas=white;const binary=atob(white.toDataURL('image/jpeg',.95).split(',')[1]),jpeg=Uint8Array.from(binary,ch=>ch.charCodeAt(0));const scale=Math.min(540/canvas.width,720/canvas.height),w=canvas.width*scale,h=canvas.height*scale,cmd=`q ${w} 0 0 ${h} ${(612-w)/2} ${(792-h)/2} cm /Im0 Do Q`;const parts=[],offsets=[0];let size=0;const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);size+=b.length;};add('%PDF-1.4\n');const object=(id,body)=>{offsets[id]=size;add(`${id} 0 obj\n${body}\nendobj\n`);};object(1,'<< /Type /Catalog /Pages 2 0 R >>');object(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');object(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');offsets[4]=size;add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);add(jpeg);add('\nendstream\nendobj\n');object(5,`<< /Length ${enc.encode(cmd).length} >>\nstream\n${cmd}\nendstream`);const xref=size;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:'application/pdf'});}
  return {download,blob,pdf};
 })();
 </script>
@@ -680,29 +699,15 @@ data-color="rgba(93,64,55,255)">
             fillRegion(startX, startY, selectedColor);
         });
 
-        // Export only the current coloring page, not the surrounding app interface.
-        document.getElementById('save-picture-btn').addEventListener('click', () => {
-            if (!canvas.width || !canvas.height || !boundaryMask) {
+        // Export a branded copy, leaving the original art and saved progress unchanged.
+        document.getElementById('save-picture-btn').addEventListener('click', async () => {
+            if (!pageReady || !canvas.width || !canvas.height || !boundaryMask) {
                 alert('The coloring page is still loading. Please try again.');
                 return;
             }
-
-            canvas.toBlob((blob) => {
-                if (!blob) {
-                    alert('Could not create the picture. Please try again.');
-                    return;
-                }
-
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `Sacred-Grace-Page-${currentPage}.png`;
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                // Keep the blob alive long enough for mobile browsers to begin downloading.
-                setTimeout(() => URL.revokeObjectURL(url), 60000);
-            }, 'image/png');
+            const name = `Sacred-Grace-Page-${currentPage}.png`;
+            try { FarmsieFiles.download(await FarmsieFiles.blob(canvas), name); }
+            catch { alert('Could not download. Try opening Sacred Grace Coloring in your browser.'); }
         });
 
         document.getElementById('save-page-pdf').onclick = () => {
