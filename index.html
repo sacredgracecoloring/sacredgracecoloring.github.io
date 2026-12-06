@@ -1264,6 +1264,23 @@ data-color="rgba(93,64,55,255)">
       <div id="sg-home-collections"></div>
     </section>
 
+
+    <section id="sg-inspiration" aria-labelledby="sg-inspiration-title" hidden>
+      <p class="sg-inspiration-kicker">FAITH &amp; DAILY INSPIRATION</p>
+      <h3 id="sg-inspiration-title">A moment with God, every day</h3>
+      <p id="sg-inspiration-date"></p>
+      <div class="sg-inspiration-event" id="sg-inspiration-event" hidden>
+        <p id="sg-event-label"></p><h4 id="sg-event-title"></h4><p id="sg-event-copy"></p>
+      </div>
+      <article>
+        <h4 id="sg-article-title">Three ways to prepare your heart for Christmas</h4>
+        <p id="sg-article-intro">Advent invites us to make room for Christ amid the busyness of everyday life.</p>
+        <ol><li id="sg-article-one">Begin your day with a short prayer of hope.</li><li id="sg-article-two">Read a passage of Scripture and reflect on its meaning.</li><li id="sg-article-three">Spend a quiet moment coloring a Bible scene, and offer that time to God.</li></ol>
+        <button type="button" id="sg-inspiration-color">Explore free Bible coloring pages</button>
+      </article>
+      <div class="sg-inspiration-links"><a id="sg-inspiration-readings" href="https://bible.usccb.org/" target="_blank" rel="noopener noreferrer">Today's Mass readings (USCCB) ↗</a><a href="https://bible.usccb.org/readings/calendar" target="_blank" rel="noopener noreferrer">Catholic calendar &amp; saints (USCCB) ↗</a></div>
+    </section>
+
     <section class="sg-join-panel" aria-label="Join the free coloring club">
       <p class="sg-join-eyebrow">✝ YOU'RE INVITED</p>
       <h3>Join My Coloring Club</h3>
@@ -1397,6 +1414,7 @@ data-color="rgba(93,64,55,255)">
         const isHome = title === 'Sacred Grace Coloring';
         menu.classList.toggle('sg-home', isHome);
         document.getElementById('sg-seasonal-hero').hidden = !isHome;
+        document.getElementById('sg-inspiration').hidden = !isHome;
         document.getElementById('sg-home-collections').replaceChildren();
         heading.style.removeProperty('font-size');
         heading.textContent = title;
@@ -1510,6 +1528,33 @@ function createPrayerPanel() {
     show('today');return section;
 }
 
+// Editorial features: selected U.S. calendar dates for December 2026 only.
+// The official daily readings/calendar links continue to work throughout the year.
+function updateInspiration(now, isAdvent, isChristmas) {
+    const set = (id, value) => { document.getElementById(id).textContent = value; };
+    const pad = n => String(n).padStart(2, '0');
+    set('sg-inspiration-date', new Intl.DateTimeFormat('en-US', {dateStyle:'full'}).format(now));
+    document.getElementById('sg-inspiration-readings').href = 'https://bible.usccb.org/bible/readings/' + pad(now.getMonth()+1) + pad(now.getDate()) + String(now.getFullYear()).slice(-2) + '.cfm';
+    const events = [
+      [6, 'Second Sunday of Advent', 'Make room for peace and prepare your heart for Christ.'],
+      [7, 'Saint Ambrose', 'Reflect on the courage to share your faith with wisdom and kindness.'],
+      [8, 'Immaculate Conception of the Blessed Virgin Mary', 'Reflect on Mary’s life of grace and her trust in God.'],
+      [12, 'Our Lady of Guadalupe', 'Take a moment to remember Mary’s loving care and pray for your family.'],
+      [13, 'Third Sunday of Advent', 'Rejoice in the hope of Christ’s coming.'],
+      [20, 'Fourth Sunday of Advent', 'Prepare to welcome Jesus with a generous and peaceful heart.'],
+      [25, 'Christmas: The Nativity of the Lord', 'Celebrate the birth of Jesus with gratitude and joy.'],
+      [27, 'The Holy Family', 'Pray for the people you love and practice patience at home.']
+    ];
+    const event = now.getFullYear() === 2026 && now.getMonth() === 11 ? events.find(e => e[0] >= now.getDate()) : undefined;
+    document.getElementById('sg-inspiration-event').hidden = !event;
+    if (event) {
+        set('sg-event-label', event[0] === now.getDate() ? 'TODAY’S FEATURE' : 'COMING UP · DECEMBER ' + event[0]);
+        set('sg-event-title', event[1]); set('sg-event-copy', event[2]);
+    }
+    const article = isAdvent ? ['Three ways to prepare your heart for Christmas','Advent invites us to make room for Christ amid the busyness of everyday life.','Begin your day with a short prayer of hope.','Read a passage of Scripture and reflect on its meaning.','Spend a quiet moment coloring a Bible scene, and offer that time to God.'] : isChristmas ? ['Three ways to celebrate the birth of Jesus','Christmas is a time to rejoice in the gift of Christ.','Give thanks for the people in your life.','Read the story of the Nativity in Luke 2.','Share a peaceful moment of Bible coloring with someone you love.'] : ['Three ways to make time for faith each day','A simple daily practice can help you make room for prayer and reflection.','Begin with a short prayer.','Read a passage of Scripture and reflect on its meaning.','Color a Bible scene while reflecting on God’s love.'];
+    ['sg-article-title','sg-article-intro','sg-article-one','sg-article-two','sg-article-three'].forEach((id,i)=>set(id,article[i]));
+}
+
 function showCategories() {
     prepareScreen(
         'Sacred Grace Coloring',
@@ -1542,6 +1587,9 @@ function showCategories() {
         collections.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'});
         collections.querySelector('button')?.focus({preventScroll:true});
     };
+
+    updateInspiration(now, isAdvent, isChristmas);
+    document.getElementById('sg-inspiration-color').onclick = () => document.getElementById('sg-start-coloring').click();
 
     const wordSearch = document.createElement('a');
     wordSearch.href = 'word-search.html';
@@ -2579,6 +2627,20 @@ body #farmsie-menu #sg-home-collections .farmsie-billboard-collections button {m
 body #farmsie-menu #sg-home-collections .farmsie-billboard-collections button span {font:600 15px/1.2 system-ui,sans-serif!important;}
 body #farmsie-menu .sg-printables-link {display:block;max-width:360px;margin:10px auto 0;box-sizing:border-box;min-height:44px;padding:12px;background:#6b2d38;color:white!important;text-decoration:none;border-radius:10px;font:600 14px/1.4 system-ui,sans-serif;}
 .sg-printables-link:focus-visible {outline:3px solid #b18547;outline-offset:3px;}
+
+#sg-inspiration[hidden], #sg-inspiration-event[hidden] {display:none!important;}
+body #farmsie-menu #sg-inspiration {max-width:700px;margin:0 auto 18px;padding:20px 17px;background:#fff;border:1px solid #d8c8a8;border-radius:14px;text-align:left;box-sizing:border-box;color:#333;font:400 15px/1.55 system-ui,sans-serif;}
+body #farmsie-menu #sg-inspiration p,body #farmsie-menu #sg-inspiration li {color:#39343a!important;font:400 15px/1.55 system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;margin:0 0 10px;}
+body #farmsie-menu #sg-inspiration .sg-inspiration-kicker,body #farmsie-menu #sg-event-label {color:#6b2d38!important;font:700 11px/1.4 system-ui,sans-serif!important;letter-spacing:.09em;}
+body #farmsie-menu #sg-inspiration h3 {color:#1e3a5f!important;font:700 24px/1.25 Georgia,serif!important;margin:0 0 6px;text-shadow:none;-webkit-text-stroke:0;}
+body #farmsie-menu #sg-inspiration h4 {color:#6b2d38;font:700 19px/1.3 Georgia,serif;margin:0 0 8px;}
+body #farmsie-menu #sg-inspiration-date {font-size:13px!important;color:#625b57!important;}
+#sg-inspiration-event {background:#faf7f2;border-left:3px solid #b29460;padding:13px;margin:15px 0;}
+#sg-inspiration article {margin:15px 0;}
+#sg-inspiration ol {padding-left:22px;}
+body #farmsie-menu #sg-inspiration-color {background:#6b2d38;color:white!important;border:0;border-radius:9px;padding:12px;width:100%;min-height:44px;font:600 15px/1.4 system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;cursor:pointer;}
+.sg-inspiration-links {border-top:1px solid #d8c8a8;padding-top:12px;display:flex;flex-wrap:wrap;gap:8px 18px;}
+.sg-inspiration-links a {color:#1e3a5f;font:600 14px/1.5 system-ui,sans-serif;text-decoration:underline;padding:6px 0;}
 </style>
 </body>
 </html>
