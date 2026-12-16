@@ -334,7 +334,7 @@ body #canvas-container {bottom:260px;}
 <body>
     <header>
         <button class="nav-btn" onclick="changePage(-1)">◀ Prev</button>
-        <h1 id="page-title">Mary at the Foot of the Cross • 1/5</h1>
+        <h1 id="page-title">Mary at the Foot of the Cross • 1/14</h1>
         <a class="sg-join-header sg-join-link" data-join-location="header" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer" aria-label="Join Sacred Grace Bible Coloring Club (opens in new tab)">♡ Join</a>
         <button class="nav-btn" onclick="changePage(1)">Next ▶</button>
     </header>
@@ -401,22 +401,31 @@ data-color="rgba(93,64,55,255)">
         const canvas = document.getElementById('coloring-canvas');
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-        // Keep original IDs 24–28 so previously saved coloring remains accessible.
+        // Keep original IDs 24–28 and filenames so previously saved coloring remains accessible. New artwork uses IDs 29–37.
         let currentPage = 24;
-        let totalPages = 5;
         const pageImages = {
             24: "jesus_mary_at_cross.png",
             25: "three_crosses_calvary.png",
             26: "jesus_praying.png",
             27: "jesus_carries_cross.png",
             28: "saint_michael_archangel.png",
+            29: "saint_francis_of_assisi.png",
+            30: "the_annunciation.png",
+            31: "saint_therese_of_lisieux.png",
+            32: "saint_joseph_the_worker.png",
+            33: "holy_spirit_dove.png",
+            34: "saint_carlo_acutis.png",
+            35: "saint_michael_archangel_victory.png",
+            36: "jesus_comforting_a_woman.png",
+            37: "saint_rita_of_cascia.png",
         };
+        const totalPages = Object.keys(pageImages).length;
         // Allow email subscribers to open the exact coloring page shared in a newsletter.
         const requestedPage = new URLSearchParams(window.location.search).get('page');
         if (requestedPage !== null && Object.prototype.hasOwnProperty.call(pageImages, requestedPage)) {
             currentPage = Number(requestedPage);
         }
-        const pageDetails = {"24": {"name": "Mary at the Foot of the Cross", "tags": "virgin mary jesus crucifixion mother sorrow calvary"}, "25": {"name": "The Three Crosses at Calvary", "tags": "jesus crucifixion golgotha thieves three crosses"}, "26": {"name": "Jesus Prays", "tags": "jesus prayer kneeling jerusalem"}, "27": {"name": "Jesus Carries the Cross", "tags": "jesus passion via dolorosa cross"}, "28": {"name": "Saint Michael the Archangel", "tags": "michael archangel angels sword shield spiritual battle"}};
+        const pageDetails = {"24": {"name": "Mary at the Foot of the Cross", "tags": "virgin mary jesus crucifixion mother sorrow calvary"}, "25": {"name": "The Three Crosses at Calvary", "tags": "jesus crucifixion golgotha thieves three crosses"}, "26": {"name": "Jesus Prays", "tags": "jesus prayer kneeling jerusalem"}, "27": {"name": "Jesus Carries the Cross", "tags": "jesus passion via dolorosa cross"}, "28": {"name": "Saint Michael the Archangel", "tags": "michael archangel angels sword shield spiritual battle"}, "29": {"name": "Saint Francis of Assisi", "tags": "francis assisi birds animals creation nature peace franciscan friar"}, "30": {"name": "The Annunciation", "tags": "mary virgin gabriel angel annunciation luke 1 holy spirit lily fiat"}, "31": {"name": "Saint Thérèse of Lisieux", "tags": "therese lisieux little flower roses crucifix carmelite nun love humility"}, "32": {"name": "Saint Joseph the Worker", "tags": "joseph carpenter work employment family labor lily workshop"}, "33": {"name": "The Holy Spirit", "tags": "holy spirit dove lilies floral flowers sacred symbols pentecost peace stained glass"}, "34": {"name": "Saint Carlo Acutis", "tags": "carlo acutis young youth teenager rosary technology computer eucharist"}, "35": {"name": "Saint Michael the Archangel: Victory over the Dragon", "tags": "michael archangel angel sword shield dragon protection courage revelation"}, "36": {"name": "Jesus Comforting a Woman", "tags": "jesus compassion comfort healing grief sorrow hope love mercy"}, "37": {"name": "Saint Rita of Cascia", "tags": "rita cascia roses nun prayer hope impossible causes perseverance"}};
         let selectedColor = [255, 59, 48, 255];
         const baseImage = new Image();
         let boundaryMask = null;
@@ -1381,17 +1390,21 @@ data-color="rgba(93,64,55,255)">
     const back = oldBack.cloneNode(true);
     oldBack.replaceWith(back);
 
-    // Only the five scriptural scenes are listed. Historical pages 1–4 are
-    // hidden, not deleted from a visitor's IndexedDB saved progress.
+    // Preserve existing collections and saved page IDs; add new artwork and collections.
     const categories = [
         { id: 'jesus', name: '✝ Life of Jesus' },
         { id: 'mary', name: '🕊 Virgin Mary' },
-        { id: 'angels', name: '✨ Angels & Archangels' }
+        { id: 'angels', name: '✨ Angels & Archangels' },
+        { id: 'saints', name: '✝ Catholic Devotions & Saints' },
+        { id: 'symbols', name: '🕊 Holy Spirit & Sacred Symbols' }
     ];
     const books = [
-        { title: 'Life of Jesus', category: 'jesus', pages: [25, 26, 27] },
+        { title: 'Life of Jesus', category: 'jesus', pages: [25, 26, 27, 36] },
         { title: 'Mary & the Passion', category: 'mary', pages: [24] },
-        { title: 'Heavenly Angels', category: 'angels', pages: [28] }
+        { title: 'The Annunciation', category: 'mary', pages: [30] },
+        { title: 'Heavenly Angels', category: 'angels', pages: [28, 35] },
+        { title: 'Saints for Everyday Life', category: 'saints', pages: [29, 31, 32, 34, 37] },
+        { title: 'The Holy Spirit', category: 'symbols', pages: [33] }
     ];
 
     function prepareScreen(title, message, backText, backAction) {
