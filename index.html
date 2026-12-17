@@ -401,7 +401,7 @@ data-color="rgba(93,64,55,255)">
         const canvas = document.getElementById('coloring-canvas');
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-        // Keep original IDs 24–28 and filenames so previously saved coloring remains accessible. New artwork uses IDs 29–37.
+        // Keep original IDs 24–28 and filenames so previously saved coloring remains accessible. New artwork uses IDs 29–46.
         let currentPage = 24;
         const pageImages = {
             24: "jesus_mary_at_cross.png",
@@ -418,6 +418,15 @@ data-color="rgba(93,64,55,255)">
             35: "saint_michael_archangel_victory.png",
             36: "jesus_comforting_a_woman.png",
             37: "saint_rita_of_cascia.png",
+            38: "isaiah_prophecy.png",
+            39: "the_visitation.png",
+            40: "josephs_dream.png",
+            41: "journey_to_bethlehem.png",
+            42: "the_nativity.png",
+            43: "angels_appear_to_shepherds.png",
+            44: "shepherds_visit.png",
+            45: "journey_of_the_magi.png",
+            46: "adoration_of_the_magi.png",
         };
         const totalPages = Object.keys(pageImages).length;
         // Allow email subscribers to open the exact coloring page shared in a newsletter.
@@ -425,7 +434,7 @@ data-color="rgba(93,64,55,255)">
         if (requestedPage !== null && Object.prototype.hasOwnProperty.call(pageImages, requestedPage)) {
             currentPage = Number(requestedPage);
         }
-        const pageDetails = {"24": {"name": "Mary at the Foot of the Cross", "tags": "virgin mary jesus crucifixion mother sorrow calvary"}, "25": {"name": "The Three Crosses at Calvary", "tags": "jesus crucifixion golgotha thieves three crosses"}, "26": {"name": "Jesus Prays", "tags": "jesus prayer kneeling jerusalem"}, "27": {"name": "Jesus Carries the Cross", "tags": "jesus passion via dolorosa cross"}, "28": {"name": "Saint Michael the Archangel", "tags": "michael archangel angels sword shield spiritual battle"}, "29": {"name": "Saint Francis of Assisi", "tags": "francis assisi birds animals creation nature peace franciscan friar"}, "30": {"name": "The Annunciation", "tags": "mary virgin gabriel angel annunciation luke 1 holy spirit lily fiat"}, "31": {"name": "Saint Thérèse of Lisieux", "tags": "therese lisieux little flower roses crucifix carmelite nun love humility"}, "32": {"name": "Saint Joseph the Worker", "tags": "joseph carpenter work employment family labor lily workshop"}, "33": {"name": "The Holy Spirit", "tags": "holy spirit dove lilies floral flowers sacred symbols pentecost peace stained glass"}, "34": {"name": "Saint Carlo Acutis", "tags": "carlo acutis young youth teenager rosary technology computer eucharist"}, "35": {"name": "Saint Michael the Archangel: Victory over the Dragon", "tags": "michael archangel angel sword shield dragon protection courage revelation"}, "36": {"name": "Jesus Comforting a Woman", "tags": "jesus compassion comfort healing grief sorrow hope love mercy"}, "37": {"name": "Saint Rita of Cascia", "tags": "rita cascia roses nun prayer hope impossible causes perseverance"}};
+        const pageDetails = {"24": {"name": "Mary at the Foot of the Cross", "tags": "virgin mary jesus crucifixion mother sorrow calvary"}, "25": {"name": "The Three Crosses at Calvary", "tags": "jesus crucifixion golgotha thieves three crosses"}, "26": {"name": "Jesus Prays", "tags": "jesus prayer kneeling jerusalem"}, "27": {"name": "Jesus Carries the Cross", "tags": "jesus passion via dolorosa cross"}, "28": {"name": "Saint Michael the Archangel", "tags": "michael archangel angels sword shield spiritual battle"}, "29": {"name": "Saint Francis of Assisi", "tags": "francis assisi birds animals creation nature peace franciscan friar"}, "30": {"name": "The Annunciation", "tags": "mary virgin gabriel angel annunciation luke 1 holy spirit lily fiat advent christmas"}, "31": {"name": "Saint Thérèse of Lisieux", "tags": "therese lisieux little flower roses crucifix carmelite nun love humility"}, "32": {"name": "Saint Joseph the Worker", "tags": "joseph carpenter work employment family labor lily workshop"}, "33": {"name": "The Holy Spirit", "tags": "holy spirit dove lilies floral flowers sacred symbols pentecost peace stained glass"}, "34": {"name": "Saint Carlo Acutis", "tags": "carlo acutis young youth teenager rosary technology computer eucharist"}, "35": {"name": "Saint Michael the Archangel: Victory over the Dragon", "tags": "michael archangel angel sword shield dragon protection courage revelation"}, "36": {"name": "Jesus Comforting a Woman", "tags": "jesus compassion comfort healing grief sorrow hope love mercy"}, "37": {"name": "Saint Rita of Cascia", "tags": "rita cascia roses nun prayer hope impossible causes perseverance"}, "38": {"name": "Isaiah’s Prophecy", "tags": "isaiah prophet prophecy messiah advent christmas isaiah 7 9"}, "39": {"name": "The Visitation", "tags": "mary elizabeth visitation advent christmas luke 1"}, "40": {"name": "Joseph’s Dream", "tags": "joseph angel dream advent christmas matthew 1"}, "41": {"name": "Journey to Bethlehem", "tags": "mary joseph donkey bethlehem advent christmas luke 2"}, "42": {"name": "The Nativity", "tags": "birth of jesus mary joseph manger christmas luke 2"}, "43": {"name": "Angels Appearing to the Shepherds", "tags": "angels shepherds sheep good news bethlehem christmas luke 2"}, "44": {"name": "The Shepherds’ Visit", "tags": "shepherds visit baby jesus nativity manger christmas luke 2"}, "45": {"name": "The Journey of the Magi", "tags": "three wise men kings magi camels star bethlehem epiphany christmas matthew 2"}, "46": {"name": "The Adoration of the Magi", "tags": "three wise men kings magi gifts gold frankincense myrrh epiphany christmas matthew 2"}};
         let selectedColor = [255, 59, 48, 255];
         const baseImage = new Image();
         let boundaryMask = null;
@@ -1392,6 +1401,7 @@ data-color="rgba(93,64,55,255)">
 
     // Preserve existing collections and saved page IDs; add new artwork and collections.
     const categories = [
+        { id: 'advent', name: '⭐ Advent & Christmas' },
         { id: 'jesus', name: '✝ Life of Jesus' },
         { id: 'mary', name: '🕊 Virgin Mary' },
         { id: 'angels', name: '✨ Angels & Archangels' },
@@ -1399,6 +1409,7 @@ data-color="rgba(93,64,55,255)">
         { id: 'symbols', name: '🕊 Holy Spirit & Sacred Symbols' }
     ];
     const books = [
+        { title: 'Advent & Christmas: The Birth of Jesus', category: 'advent', pages: [38, 30, 39, 40, 41, 42, 43, 44, 45, 46] },
         { title: 'Life of Jesus', category: 'jesus', pages: [25, 26, 27, 36] },
         { title: 'Mary & the Passion', category: 'mary', pages: [24] },
         { title: 'The Annunciation', category: 'mary', pages: [30] },
