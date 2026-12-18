@@ -331,7 +331,7 @@ body #canvas-container {bottom:260px;}
 #farmsie-menu .sg-prayer-source {margin:13px 0 0!important;font:12px/1.5 system-ui,sans-serif!important;color:#75665c!important;}
 @media(max-width:400px) {#farmsie-menu .sg-devotions {padding:17px 12px;}#farmsie-menu .sg-prayer-body {padding:14px 12px;}}
 </style>
-</head>
+<link rel="stylesheet" href="sg-social.css"><script src="sg-social.js"></script></head>
 <body>
     <header>
         <button class="nav-btn" onclick="changePage(-1)">◀ Prev</button>
@@ -2907,5 +2907,5 @@ body #farmsie-menu #sg-community-entry p{font:15px/1.5 system-ui,sans-serif!impo
 </style><script>
 (()=>{const menu=document.getElementById('farmsie-menu');const entry=document.createElement('section');entry.id='sg-community-entry';entry.innerHTML=`<h3>Sacred Grace Community</h3><p>Share faith, art and fellowship. Explore our community or manage your member profile.</p><nav class="sg-page-links" aria-label="Community pages"><a href="community.html">Community &amp; Forum</a><a href="artwork.html">Community Artwork</a><a href="profile.html">My Profile / Join</a><a id="sg-home-admin-link" href="admin.html" hidden>Admin Dashboard</a></nav>`;(document.getElementById('sg-home-collections')||menu.querySelector('h2')).after(entry);let revision=0;async function check(){const n=++revision,a=document.getElementById('sg-home-admin-link');a.hidden=true;try{const c=await window.sgForumAccount.client();const s=await c.auth.getSession();const id=s.data.session?.user?.id;if(!id)return;const r=await c.from('sg_admins').select('user_id').eq('user_id',id).maybeSingle();if(n===revision&&!r.error&&r.data)a.hidden=false;}catch{}}window.addEventListener('sg-account-changed',check);check();})();
 </script>
-</body>
+<script id="sg-share-home">(()=>{const S=window.SGSocial;const nav=document.querySelector('.sg-page-links');if(nav)nav.append(S.shareButton(S.pageUrl('index.html'),'Sacred Grace Bible Coloring Club','↗ Share Sacred Grace'));const tools=document.getElementById('farmsie-tools');if(tools){const b=S.button('↗ Share page',()=>{const n=String(currentPage);if(!Object.prototype.hasOwnProperty.call(pageImages,n)||pageDetails[n]?.importId){alert('Only original Sacred Grace coloring pages have shareable links.');return;}S.share(S.pageUrl('index.html?page='+encodeURIComponent(n)),pageDetails[n].name+' | Sacred Grace');});tools.append(b);}})();</script></body>
 </html>
