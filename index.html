@@ -2696,6 +2696,13 @@ body .sg-account-open {min-height:44px;border:1px solid #dec18c;border-radius:10
 #sg-account-dialog #sg-ac-message {white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;font-size:14px;}
 #sg-account-dialog #sg-ac-message[data-error="true"] {color:#9c2932;}
 #sg-account-dialog button:focus-visible,#sg-account-dialog input:focus-visible,#sg-account-dialog textarea:focus-visible,.sg-account-open:focus-visible {outline:3px solid #b18547;outline-offset:2px;}
+#sg-account-dialog .sg-avatar-line{display:flex;align-items:center;gap:14px;margin:12px 0;}
+.sg-avatar-photo{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#eee5d6;border:1px solid #d8c8a8;flex:none;}
+#sg-ac-avatar-preview{width:84px;height:84px;}
+#sg-account-dialog #sg-ac-avatar-file{font-size:14px;}
+#sg-account-dialog #sg-ac-avatar-status{margin:5px 0;}
+#sg-account-dialog #sg-ac-avatar-upload{margin-top:8px;}
+body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:middle;margin-right:5px;}
 </style>
 <dialog id="sg-account-dialog" aria-labelledby="sg-ac-title">
   <div class="sg-ac-inner">
@@ -2713,6 +2720,10 @@ body .sg-account-open {min-height:44px;border:1px solid #dec18c;border-radius:10
     </form>
     <form id="sg-ac-profile" hidden>
       <p id="sg-ac-member-email"></p>
+      <section id="sg-ac-avatar-section" hidden>
+        <div class="sg-avatar-line"><img id="sg-ac-avatar-preview" class="sg-avatar-photo" alt="Your profile picture" hidden><div><strong>Profile picture</strong><p id="sg-ac-avatar-status" role="status">No picture uploaded.</p></div></div>
+        <div id="sg-ac-avatar-picker"><label for="sg-ac-avatar-file">Choose a profile picture</label><input id="sg-ac-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"><small>Optional. Choose an image you own and are comfortable sharing publicly after approval. One picture per member; contact the site owner for replacement or removal.</small><button type="button" id="sg-ac-avatar-upload">Upload picture for review</button></div>
+      </section>
       <label for="sg-ac-display">Public display name</label><input id="sg-ac-display" required maxlength="60" autocomplete="nickname">
       <label for="sg-ac-bio">Public biography (optional)</label><textarea id="sg-ac-bio" maxlength="500" rows="3"></textarea>
       <p>Your display name and biography will be public when saved. Keep personal information out of them. Your email is not included in your public profile.</p>
@@ -2770,8 +2781,27 @@ body .sg-account-open {min-height:44px;border:1px solid #dec18c;border-radius:10
     dialog.querySelectorAll('[data-sg-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sgMode===next)));
     $('sg-ac-password').value='';
   }
-  function updateButtons(){buttons.forEach(b=>b.textContent=session?'My Account':'Sign In / Join');}
-  function applySession(next){if(session?.user?.id!==next?.user?.id){revision++;profileReady=false;profileExists=false;profileForm.reset();$('sg-ac-member-email').textContent='';}session=next;updateButtons();setTimeout(()=>window.dispatchEvent(new Event('sg-account-changed')),0);}
+  let avatarRevision=0, avatarUrl=null, avatarPending=false;
+  function updateButtons(){buttons.forEach(b=>{b.textContent=session?'My Account':'Sign In / Join';if(session&&avatarUrl){const img=document.createElement('img');img.className='sg-avatar-photo';img.alt='';img.src=avatarUrl;img.onerror=()=>img.remove();b.prepend(img);}});}
+  function clearAvatar(){avatarRevision++;avatarUrl=null;avatarPending=false;$('sg-ac-avatar-section').hidden=true;$('sg-ac-avatar-preview').hidden=true;$('sg-ac-avatar-preview').removeAttribute('src');$('sg-ac-avatar-file').value='';updateButtons();}
+  async function loadAvatar(uid,approved){
+    const rev=++avatarRevision;const section=$('sg-ac-avatar-section'),img=$('sg-ac-avatar-preview'),picker=$('sg-ac-avatar-picker'),status=$('sg-ac-avatar-status');
+    section.hidden=false;picker.hidden=true;status.textContent='Checking picture…';
+    try{const bucket=client.storage.from('member-avatars');const {data:files,error}=await bucket.list(uid,{limit:10,search:'avatar.jpg'});if(error)throw error;
+      if(rev!==avatarRevision||session?.user.id!==uid)return;
+      const exists=files.some(f=>f.name==='avatar.jpg');
+      if(!exists){avatarUrl=null;img.hidden=true;img.removeAttribute('src');picker.hidden=false;status.textContent='No picture uploaded.';updateButtons();return;}
+      const r=await bucket.createSignedUrl(uid+'/avatar.jpg',300);if(r.error)throw r.error;
+      if(rev!==avatarRevision||session?.user.id!==uid)return;
+      avatarUrl=r.data.signedUrl;img.src=avatarUrl;img.hidden=false;status.textContent=approved?'Approved • visible in the community.':'Awaiting approval • only you and the site administrator can view it.';updateButtons();
+    }catch(e){if(rev===avatarRevision){status.textContent='Could not load profile picture: '+e.message;picker.hidden=true;}}
+  }
+  async function avatarBlob(file){
+    if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw new Error('Choose a JPEG, PNG or WebP image under 10 MB.');
+    const url=globalThis.URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,256,256);const size=Math.min(img.naturalWidth,img.naturalHeight);x.drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,256,256);const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.84));if(!blob||blob.size>262144)throw new Error('Could not prepare your picture.');return blob;}finally{globalThis.URL.revokeObjectURL(url);}
+  }
+  $('sg-ac-avatar-upload').onclick=async()=>{if(busy||avatarPending||!session||!profileExists||recovery)return;const uid=session.user.id;const file=$('sg-ac-avatar-file').files[0];avatarPending=true;setBusy(true);message('Preparing picture…');try{const blob=await avatarBlob(file);if(session?.user.id!==uid)throw new Error('Please sign in again.');const {error}=await client.storage.from('member-avatars').upload(uid+'/avatar.jpg',blob,{contentType:'image/jpeg',upsert:false});if(error)throw error;$('sg-ac-avatar-file').value='';await loadAvatar(uid,false);message('Profile picture submitted for review.');}catch(e){message(e.message||'Could not upload picture.',true);}finally{avatarPending=false;setBusy(false);}};
+  function applySession(next){if(session?.user?.id!==next?.user?.id){revision++;profileReady=false;profileExists=false;profileForm.reset();clearAvatar();$('sg-ac-member-email').textContent='';}session=next;updateButtons();setTimeout(()=>window.dispatchEvent(new Event('sg-account-changed')),0);}
   async function loadProfile(){
     if(!session || recovery) return;
     const uid=session.user.id, rev=++revision;
@@ -2779,13 +2809,13 @@ body .sg-account-open {min-height:44px;border:1px solid #dec18c;border-radius:10
     $('sg-ac-member-email').textContent='Signed in as '+(session.user.email||'member');
     setBusy(true);
     try {
-      const {data,error}=await client.from('profiles').select('display_name,bio,role_badge').eq('id',uid).maybeSingle();
+      const {data,error}=await client.from('profiles').select('display_name,bio,role_badge,avatar_approved').eq('id',uid).maybeSingle();
       if(rev!==revision||session?.user.id!==uid)return;
       if(error)throw error;
       profileExists=!!data; profileReady=true;
       $('sg-ac-display').value=(data?.display_name||session.user.user_metadata?.display_name||'').slice(0,60);
       $('sg-ac-bio').value=(data?.bio||'').slice(0,500);
-      if(!data) message('Choose a public display name and save your profile to finish setup.');
+      if(!data){$('sg-ac-avatar-section').hidden=true;message('Choose a public display name and save your profile to finish setup.');}else await loadAvatar(uid,data.avatar_approved);
     } catch(error){if(rev===revision)message('Could not load your profile. Close and reopen My Account to retry. '+error.message,true);}
     finally {if(rev===revision)setBusy(false);}
   }
@@ -2857,7 +2887,7 @@ body .sg-account-open {min-height:44px;border:1px solid #dec18c;border-radius:10
     try {
       const query=profileExists?client.from('profiles').update({display_name,bio}).eq('id',uid):client.from('profiles').insert({id:uid,display_name,bio});
       const {data,error}=await query.select('id').single();if(error)throw error;if(!data)throw new Error('Profile was not saved.');
-      profileExists=true;message('Your public member profile has been saved.');
+      const wasNew=!profileExists;profileExists=true;if(wasNew)await loadAvatar(uid,false);message('Your public member profile has been saved.');window.dispatchEvent(new Event('sg-account-changed'));
     }catch(error){message(error.message||'Could not save profile.',true);}finally{setBusy(false);}
   });
   $('sg-ac-signout').onclick=async()=>{if(busy||!client)return;setBusy(true);try{const {error}=await client.auth.signOut();if(error)throw error;applySession(null);recovery=false;setMode('login');message('You have signed out.');}catch(error){message(error.message,true);}finally{setBusy(false);}};
@@ -2889,6 +2919,9 @@ body #farmsie-menu #sg-forum-open,#sg-forum-dialog button.sg-f-primary{backgroun
 #sg-forum-dialog .sg-f-card{background:#fffdf8;border:1px solid #e0d2ba;border-radius:12px;padding:13px;margin:12px 0;}
 #sg-forum-dialog .sg-f-muted{font:12px/1.5 system-ui,sans-serif;color:#756655;}
 #sg-forum-dialog .sg-f-pending{color:#80551e;font-weight:700;}
+#sg-forum-dialog .sg-f-author{display:flex;align-items:center;gap:9px;}
+#sg-forum-dialog .sg-f-avatar-fallback{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:#e9dfca;color:#1e3a5f;font-weight:700;}
+#sg-forum-dialog .sg-avatar-photo{width:40px;height:40px;}
 #sg-forum-dialog .sg-f-reply{border-top:1px solid #e6dccb;padding:10px 0;}
 #sg-forum-dialog #sg-f-status[data-error="true"]{color:#a3212a;}
 #sg-forum-dialog button:focus-visible,#sg-forum-dialog input:focus-visible,#sg-forum-dialog textarea:focus-visible,#sg-forum-dialog select:focus-visible{outline:3px solid #b18547;outline-offset:2px;}
@@ -2927,13 +2960,15 @@ body #farmsie-menu #sg-forum-open,#sg-forum-dialog button.sg-f-primary{backgroun
  const btn=(label,fn)=>{const b=element('button',label);b.type='button';b.onclick=fn;return b;};
  const stamp=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?'':d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});};
  const author=row=>row.profiles?.display_name||'Member';
+ const avatarCache=new Map();
+ function authorLine(row,text){const line=element('div',undefined,'sg-f-author');const fallback=element('span',author(row).trim().slice(0,1).toUpperCase()||'M','sg-f-avatar-fallback');fallback.setAttribute('aria-hidden','true');line.append(fallback,element('small',text,'sg-f-muted'));if(row.profiles?.avatar_approved&&row.user_id){let task=avatarCache.get(row.user_id);if(!task){task=client.storage.from('member-avatars').createSignedUrl(row.user_id+'/avatar.jpg',300).then(r=>r.error?null:r.data.signedUrl).catch(()=>null);avatarCache.set(row.user_id,task);}task.then(url=>{if(!url)return;const img=element('img');img.className='sg-avatar-photo';img.alt='';img.referrerPolicy='no-referrer';img.onload=()=>fallback.replaceWith(img);img.src=url;});}return line;}
  function updateAuth(){ $('sg-f-account').textContent=uid?(profile?'My Account':'Complete your profile'):'Sign In / Join';$('sg-f-create').hidden=!profile; }
  async function getAuth(){client=await window.sgForumAccount.client();const {data,error}=await client.auth.getSession();if(error)throw error;uid=data.session?.user?.id||null;profile=false;if(uid){const r=await client.from('profiles').select('id').eq('id',uid).maybeSingle();if(r.error)throw r.error;profile=!!r.data;}updateAuth();}
- async function refresh(){const rev=++epoch;loading=false;offset=0;list.replaceChildren();$('sg-f-more').hidden=true;status('Loading discussions…');try{await getAuth();if(rev!==epoch)return;await loadMore(rev);}catch(e){if(rev===epoch){status('Could not load the community: '+(e.message||'Try again.'),true);}}}
- async function loadMore(rev=epoch){if(loading||!client)return;loading=true;$('sg-f-more').disabled=true;try{let q=client.from('forum_posts').select('id,user_id,category,title,body,created_at,is_approved,profiles(display_name)').order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+19);if($('sg-f-filter').value)q=q.eq('category',$('sg-f-filter').value);const {data,error}=await q;if(error)throw error;if(rev!==epoch)return;for(const row of data)list.append(renderPost(row));offset+=data.length;$('sg-f-more').hidden=data.length<20;status(offset?'':'No discussions yet. Be the first to start one.');}catch(e){if(rev===epoch)status('Could not load discussions: '+e.message,true);}finally{if(rev===epoch){loading=false;$('sg-f-more').disabled=false;}}}
- function renderPost(row){const card=element('article',undefined,'sg-f-card');card.append(element('small',(row.category||'General Discussion')+' • '+author(row)+' • '+stamp(row.created_at),'sg-f-muted'),element('h3',row.title),element('p',row.body));if(!row.is_approved)card.append(element('p','Awaiting approval','sg-f-pending'));const actions=element('div',undefined,'sg-f-row');card.append(actions);if(uid===row.user_id)actions.append(btn('Delete my post',async()=>{if(!confirm('Delete this discussion and its replies?'))return;await mutate(async()=>{const {error}=await client.from('forum_posts').delete().eq('id',row.id);if(error)throw error;await refresh();},'Discussion deleted.');}));if(!row.is_approved)return card;
+ async function refresh(){const rev=++epoch;avatarCache.clear();loading=false;offset=0;list.replaceChildren();$('sg-f-more').hidden=true;status('Loading discussions…');try{await getAuth();if(rev!==epoch)return;await loadMore(rev);}catch(e){if(rev===epoch){status('Could not load the community: '+(e.message||'Try again.'),true);}}}
+ async function loadMore(rev=epoch){if(loading||!client)return;loading=true;$('sg-f-more').disabled=true;try{let q=client.from('forum_posts').select('id,user_id,category,title,body,created_at,is_approved,profiles(display_name,avatar_approved)').order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+19);if($('sg-f-filter').value)q=q.eq('category',$('sg-f-filter').value);const {data,error}=await q;if(error)throw error;if(rev!==epoch)return;for(const row of data)list.append(renderPost(row));offset+=data.length;$('sg-f-more').hidden=data.length<20;status(offset?'':'No discussions yet. Be the first to start one.');}catch(e){if(rev===epoch)status('Could not load discussions: '+e.message,true);}finally{if(rev===epoch){loading=false;$('sg-f-more').disabled=false;}}}
+ function renderPost(row){const card=element('article',undefined,'sg-f-card');card.append(authorLine(row,(row.category||'General Discussion')+' • '+author(row)+' • '+stamp(row.created_at)),element('h3',row.title),element('p',row.body));if(!row.is_approved)card.append(element('p','Awaiting approval','sg-f-pending'));const actions=element('div',undefined,'sg-f-row');card.append(actions);if(uid===row.user_id)actions.append(btn('Delete my post',async()=>{if(!confirm('Delete this discussion and its replies?'))return;await mutate(async()=>{const {error}=await client.from('forum_posts').delete().eq('id',row.id);if(error)throw error;await refresh();},'Discussion deleted.');}));if(!row.is_approved)return card;
  const replies=element('div');replies.hidden=true;card.append(replies);const toggle=btn('Read replies',async()=>{if(!replies.hidden){replies.hidden=true;toggle.textContent='Read replies';return;}replies.hidden=false;toggle.textContent='Hide replies';await renderReplies(row,replies);});actions.prepend(toggle);return card;}
- async function renderReplies(post,area){area.replaceChildren(element('p','Loading replies…'));const rev=epoch;try{const {data,error}=await client.from('forum_comments').select('id,user_id,body,created_at,is_approved,profiles(display_name)').eq('post_id',post.id).order('created_at',{ascending:true}).order('id',{ascending:true}).limit(100);if(error)throw error;if(rev!==epoch)return;area.replaceChildren();if(!data.length)area.append(element('p','No replies yet.'));for(const reply of data){const item=element('div',undefined,'sg-f-reply');item.append(element('small',author(reply)+' • '+stamp(reply.created_at),'sg-f-muted'),element('p',reply.body));if(!reply.is_approved)item.append(element('p','Awaiting approval','sg-f-pending'));if(uid===reply.user_id)item.append(btn('Delete my reply',async()=>{if(!confirm('Delete this reply?'))return;await mutate(async()=>{const {error}=await client.from('forum_comments').delete().eq('id',reply.id);if(error)throw error;await renderReplies(post,area);},'Reply deleted.');}));area.append(item);}if(data.length===100)area.append(element('small','Showing the first 100 replies.','sg-f-muted'));if(profile){const form=element('form'), label=element('label','Your reply'), input=element('textarea');input.required=true;input.maxLength=1500;label.append(input);const submit=element('button','Submit reply','sg-f-primary');submit.type='submit';form.append(label,submit);form.onsubmit=async e=>{e.preventDefault();const body=input.value.trim();if(!body)return;await mutate(async()=>{const {error}=await client.from('forum_comments').insert({post_id:post.id,user_id:uid,body});if(error)throw error;await renderReplies(post,area);},'Reply submitted for approval.');};area.append(form);}}catch(e){if(rev===epoch)area.replaceChildren(element('p','Could not load replies: '+e.message));}}
+ async function renderReplies(post,area){area.replaceChildren(element('p','Loading replies…'));const rev=epoch;try{const {data,error}=await client.from('forum_comments').select('id,user_id,body,created_at,is_approved,profiles(display_name,avatar_approved)').eq('post_id',post.id).order('created_at',{ascending:true}).order('id',{ascending:true}).limit(100);if(error)throw error;if(rev!==epoch)return;area.replaceChildren();if(!data.length)area.append(element('p','No replies yet.'));for(const reply of data){const item=element('div',undefined,'sg-f-reply');item.append(authorLine(reply,author(reply)+' • '+stamp(reply.created_at)),element('p',reply.body));if(!reply.is_approved)item.append(element('p','Awaiting approval','sg-f-pending'));if(uid===reply.user_id)item.append(btn('Delete my reply',async()=>{if(!confirm('Delete this reply?'))return;await mutate(async()=>{const {error}=await client.from('forum_comments').delete().eq('id',reply.id);if(error)throw error;await renderReplies(post,area);},'Reply deleted.');}));area.append(item);}if(data.length===100)area.append(element('small','Showing the first 100 replies.','sg-f-muted'));if(profile){const form=element('form'), label=element('label','Your reply'), input=element('textarea');input.required=true;input.maxLength=1500;label.append(input);const submit=element('button','Submit reply','sg-f-primary');submit.type='submit';form.append(label,submit);form.onsubmit=async e=>{e.preventDefault();const body=input.value.trim();if(!body)return;await mutate(async()=>{const {error}=await client.from('forum_comments').insert({post_id:post.id,user_id:uid,body});if(error)throw error;await renderReplies(post,area);},'Reply submitted for approval.');};area.append(form);}}catch(e){if(rev===epoch)area.replaceChildren(element('p','Could not load replies: '+e.message));}}
  async function mutate(fn,success){if(writing)return;writing=true;const controls=[...dialog.querySelectorAll('button')];controls.forEach(b=>{if(b.id!=='sg-f-close')b.disabled=true;});try{await fn();status(success);}catch(e){status(e.message||'Could not save your change.',true);}finally{writing=false;controls.forEach(b=>b.disabled=false);}}
  $('sg-f-create').onsubmit=async e=>{e.preventDefault();if(!profile||!uid)return;const title=$('sg-f-subject').value.trim(),body=$('sg-f-body').value.trim();if(!title||!body)return;const category=$('sg-f-category').value;await mutate(async()=>{const {error}=await client.from('forum_posts').insert({user_id:uid,category,title,body});if(error)throw error;$('sg-f-subject').value='';$('sg-f-body').value='';$('sg-f-filter').value='';await refresh();},'Discussion submitted for approval.');};
  $('sg-forum-open').onclick=()=>{dialog.showModal();refresh();};$('sg-f-close').onclick=()=>dialog.close();$('sg-f-refresh').onclick=refresh;$('sg-f-filter').onchange=refresh;$('sg-f-more').onclick=()=>loadMore();$('sg-f-account').onclick=()=>{dialog.close();window.sgForumAccount.open();};
