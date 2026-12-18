@@ -3039,5 +3039,46 @@ body #farmsie-menu #sg-forum-open,#sg-forum-dialog button.sg-f-primary{backgroun
 })();
 </script>
 
+<!-- Sacred Grace administrator dashboard -->
+<style id="sg-admin-style">
+#sg-admin-dialog{width:min(720px,calc(100% - 28px));max-height:86dvh;overflow:auto;box-sizing:border-box;border:1px solid #d8c8a8;border-radius:18px;background:#faf7ef;color:#302d29;padding:20px;text-align:left;user-select:text;-webkit-user-select:text;font:15px/1.5 system-ui,sans-serif;z-index:10000}
+#sg-admin-dialog::backdrop{background:#151923aa}#sg-admin-dialog *{box-sizing:border-box}#sg-admin-dialog [hidden],#sg-admin-open[hidden]{display:none!important}
+#sg-admin-dialog h2,#sg-admin-dialog h3{color:#1e3a5f;font-family:Georgia,serif;margin:8px 0}#sg-admin-dialog p,#sg-admin-dialog label,#sg-admin-dialog small,#sg-admin-dialog span{font:15px/1.5 system-ui,sans-serif;color:#45413a;text-shadow:none;-webkit-text-stroke:0;overflow-wrap:anywhere}
+#sg-admin-dialog button,#sg-admin-dialog select,body #farmsie-menu #sg-admin-open{background:#fff;border:1px solid #d8c8a8;border-radius:9px;padding:10px 13px;min-height:44px;color:#1e3a5f!important;font:700 14px system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;cursor:pointer}
+#sg-admin-dialog select{width:100%;margin:4px 0 12px}#sg-admin-dialog button:disabled{opacity:.55;cursor:wait}#sg-admin-dialog button:focus-visible,#sg-admin-dialog select:focus-visible{outline:3px solid #b18547;outline-offset:2px}
+#sg-admin-dialog .sg-ad-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}#sg-admin-dialog .sg-ad-card{border:1px solid #d8c8a8;border-radius:12px;background:white;padding:14px;margin:12px 0}#sg-admin-dialog .sg-ad-body{white-space:pre-wrap}#sg-admin-dialog img{display:block;max-width:100%;max-height:400px;object-fit:contain;margin:10px auto}#sg-admin-dialog .sg-ad-primary,body #farmsie-menu #sg-admin-open{background:#6b2d38;color:white!important;border-color:#6b2d38}#sg-admin-open{margin:8px 0 0 6px}#sg-admin-dialog #sg-ad-status[data-error=true]{color:#a3212a}
+</style>
+<dialog id="sg-admin-dialog" aria-labelledby="sg-ad-heading">
+ <div class="sg-ad-row"><small>SACRED GRACE • ADMINISTRATION</small><button id="sg-ad-close" type="button">Close ×</button></div>
+ <h2 id="sg-ad-heading">Moderation dashboard</h2>
+ <p>Review submissions before they become public. Unpublishing hides a submission from visitors; previously issued image links may remain usable for up to five minutes.</p>
+ <label for="sg-ad-kind">Review category</label><select id="sg-ad-kind"><option value="posts">Forum posts</option><option value="comments">Comments and replies</option><option value="artwork">Coloring artwork</option><option value="avatars">Profile pictures</option></select>
+ <label for="sg-ad-filter">Status</label><select id="sg-ad-filter"><option value="pending">Awaiting review / unpublished</option><option value="published">Approved / published</option></select>
+ <div class="sg-ad-row"><button id="sg-ad-refresh" type="button">Refresh</button><button id="sg-ad-prev" type="button" disabled>Previous</button><button id="sg-ad-next" type="button" disabled>Next</button></div>
+ <p id="sg-ad-status" role="status" aria-live="polite"></p><div id="sg-ad-list"></div>
+ <p>To permanently remove artwork or avatars and free storage, use the Supabase dashboard. Deleting a forum post also deletes its replies.</p>
+</dialog>
+<script id="sg-admin-script">
+(()=>{'use strict';
+ const $=id=>document.getElementById(id), dialog=$('sg-admin-dialog'), list=$('sg-ad-list'),kind=$('sg-ad-kind'),filter=$('sg-ad-filter');
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ const button=el('button','Admin dashboard');button.type='button';button.id='sg-admin-open';button.hidden=true;$('sg-community-entry').append(button);
+ let client=null,adminId=null,checkRev=0,rev=0,offset=0,busy=false,reading=false;
+ const status=(text='',error=false)=>{$('sg-ad-status').textContent=text;$('sg-ad-status').dataset.error=String(error);};
+ function controls(){for(const e of [kind,filter,$('sg-ad-refresh'),$('sg-ad-close')])e.disabled=busy;for(const e of list.querySelectorAll('button'))e.disabled=busy||(e.dataset.needsPreview==='true');}
+ async function checkAdmin(){const seq=++checkRev;try{client=await window.sgForumAccount.client();const a=await client.auth.getSession();if(a.error)throw a.error;const id=a.data.session?.user?.id;if(!id){if(seq===checkRev)hide();return false;}const q=await client.from('sg_admins').select('user_id').eq('user_id',id).maybeSingle();if(seq!==checkRev)return false;if(q.error||!q.data){hide();return false;}if(adminId&&adminId!==id&&dialog.open)dialog.close();adminId=id;button.hidden=false;return true;}catch{if(seq===checkRev)hide();return false;}}
+ function hide(){adminId=null;button.hidden=true;if(dialog.open)dialog.close();list.replaceChildren();}
+ async function open(){if(!await checkAdmin())return;offset=0;if(!dialog.open)dialog.showModal();await load();}
+ button.onclick=open;window.addEventListener('sg-account-changed',()=>{checkAdmin();});checkAdmin();
+ $('sg-ad-close').onclick=()=>{if(!busy)dialog.close();};dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});dialog.addEventListener('close',()=>{rev++;list.replaceChildren();});
+ kind.onchange=filter.onchange=()=>{offset=0;load();};$('sg-ad-refresh').onclick=()=>load();$('sg-ad-prev').onclick=()=>{if(!busy&&!reading){offset=Math.max(0,offset-20);load();}};$('sg-ad-next').onclick=()=>{if(!busy&&!reading){offset+=20;load();}};
+ async function load(){if(busy||!dialog.open)return;const ticket=++rev,k=kind.value,published=filter.value==='published';reading=true;list.replaceChildren();$('sg-ad-prev').disabled=$('sg-ad-next').disabled=true;status('Loading review queue…');try{const r=await client.rpc('sg_admin_queue',{p_kind:k,p_approved:published,p_offset:offset});if(r.error)throw r.error;if(ticket!==rev)return;const rows=r.data||[];if(!rows.length&&offset){offset=Math.max(0,offset-20);return load();}for(const row of rows)render(row,k,published,ticket);$('sg-ad-prev').disabled=offset===0;$('sg-ad-next').disabled=rows.length<20;status(rows.length?'Showing '+(offset+1)+'–'+(offset+rows.length):'No items in this review queue.');}catch(e){if(ticket===rev)status('Could not load review queue: '+(e.message||'Try again.'),true);}finally{if(ticket===rev)reading=false;}}
+ function render(row,k,published,ticket){const card=el('article');card.className='sg-ad-card';card.append(el('h3',row.title),el('p',(row.member_name||'Member')+' • '+row.context),el('small',new Date(row.created_at).toLocaleString()));if(row.detail){const detail=el('p',row.detail);detail.className='sg-ad-body';card.append(detail);}let approve;
+ if(row.file_path){const image=el('img');image.alt=row.title;image.referrerPolicy='no-referrer';const note=el('p','Loading private preview…');card.append(note,image);client.storage.from(k==='avatars'?'member-avatars':'community-art').createSignedUrl(row.file_path,300).then(r=>{if(ticket!==rev)return;if(r.error)throw r.error;image.onload=()=>{note.remove();if(approve){approve.dataset.needsPreview='false';approve.disabled=busy;}};image.onerror=()=>{note.textContent='Image unavailable. Refresh before approving.';image.remove();if(approve){approve.dataset.needsPreview='true';approve.disabled=true;}};image.src=r.data.signedUrl;}).catch(()=>{if(ticket===rev){note.textContent='Image unavailable. Refresh before approving.';image.remove();}});}
+ const actions=el('div');actions.className='sg-ad-row';const action=el('button',published?'Unpublish':'Approve');action.type='button';action.className='sg-ad-primary';action.onclick=()=>decide(k,row.id,published?'unpublish':'approve');if(!published&&row.file_path){approve=action;action.dataset.needsPreview='true';action.disabled=true;}actions.append(action);if(k==='posts'||k==='comments'){const remove=el('button','Delete permanently');remove.type='button';remove.onclick=()=>decide(k,row.id,'delete');actions.append(remove);}card.append(actions);list.append(card);}
+ async function decide(k,id,action){if(busy||!adminId)return;if(action==='delete'&&!confirm(k==='posts'?'Permanently delete this post and all its replies?':'Permanently delete this reply?'))return;if(action==='unpublish'&&!confirm('Remove this item from public view?'))return;busy=true;controls();$('sg-ad-prev').disabled=$('sg-ad-next').disabled=true;status('Saving decision…');let failure=null;try{const r=await client.rpc('sg_admin_decide',{p_kind:k,p_id:id,p_action:action});if(r.error)throw r.error;}catch(e){failure=e.message||'Try again.';}finally{busy=false;controls();}if(!dialog.open)return;await load();if(failure)status('Could not save: '+failure,true);else if(!reading)status('Decision saved. '+$('sg-ad-status').textContent);}
+})();
+</script>
+
 </body>
 </html>
