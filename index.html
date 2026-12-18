@@ -2976,5 +2976,68 @@ body #farmsie-menu #sg-forum-open,#sg-forum-dialog button.sg-f-primary{backgroun
 })();
 </script>
 
+<style id="sg-art-css">
+#sg-art-dialog{width:min(700px,calc(100% - 20px));max-height:calc(100dvh - 24px);padding:20px;box-sizing:border-box;background:#faf7f2;color:#312b29;border:1px solid #d8c8a8;border-radius:18px;text-align:left;overflow:auto;overscroll-behavior:contain;}
+#sg-art-dialog::backdrop{background:#171a21b0}#sg-art-dialog *{box-sizing:border-box;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}#sg-art-dialog [hidden]{display:none!important}
+#sg-art-dialog h2,#sg-art-dialog h3{color:#1e3a5f;font:700 25px/1.25 Georgia,serif;margin:8px 0}#sg-art-dialog h3{font-size:20px}
+#sg-art-dialog p,#sg-art-dialog label,#sg-art-dialog small,#sg-art-dialog span{color:#514b47;font:14px/1.5 system-ui,sans-serif;text-shadow:none!important;-webkit-text-stroke:0!important}
+#sg-art-dialog label{display:block;margin:10px 0 4px;font-weight:600}#sg-art-dialog input:not([type=checkbox]),#sg-art-dialog select{width:100%;border:1px solid #c8bba5;background:#fff;color:#222;padding:10px;border-radius:8px;font:16px system-ui,sans-serif}
+#sg-art-dialog button,body #farmsie-menu #sg-art-open,#sg-forum-dialog #sg-art-from-forum{border:1px solid #d8c8a8;background:#fff;color:#1e3a5f!important;border-radius:9px;padding:10px 13px;min-height:44px;font:700 14px system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;cursor:pointer}
+#sg-art-dialog button.sg-art-primary,body #farmsie-menu #sg-art-open{background:#6b2d38;color:white!important;border-color:#6b2d38}#sg-art-dialog button:disabled{opacity:.55;cursor:wait}#sg-art-dialog :focus-visible{outline:3px solid #b18547;outline-offset:2px}
+#sg-art-dialog .sg-art-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}#sg-art-dialog .sg-art-card{border:1px solid #dfd0b8;border-radius:12px;background:#fffefa;padding:14px;margin:12px 0}#sg-art-dialog img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:8px auto;background:#fff;border-radius:6px}#sg-art-status[data-error=true]{color:#a3212a}#sg-art-open{margin:8px 0 0 6px}
+</style>
+<dialog id="sg-art-dialog" aria-labelledby="sg-art-heading">
+ <div class="sg-art-row"><small>SACRED GRACE • COMMUNITY</small><button id="sg-art-close" type="button">Close ×</button></div>
+ <h2 id="sg-art-heading">Community Artwork</h2>
+ <p>Share your finished coloring or original coloring pages. Artwork is reviewed before it appears in the public gallery.</p>
+ <p>Only submit art you own or have permission to share. Do not include personal information, photographs of children, or copyrighted artwork without permission.</p>
+ <div class="sg-art-row"><button id="sg-art-account" type="button">Sign In / Join</button><button id="sg-art-refresh" type="button">Refresh</button></div>
+ <p id="sg-art-status" role="status" aria-live="polite"></p>
+ <form id="sg-art-form" class="sg-art-card" hidden>
+  <h3>Submit a coloring page</h3><p id="sg-art-quota"></p>
+  <label for="sg-art-slot">Upload slot</label><select id="sg-art-slot" required></select>
+  <label for="sg-art-title">Artwork title</label><input id="sg-art-title" required maxlength="120">
+  <label for="sg-art-subject">Scripture or saint (optional)</label><input id="sg-art-subject" maxlength="120">
+  <div id="sg-art-file-wrap"><label for="sg-art-file">Choose a JPG, PNG or WebP image</label><input id="sg-art-file" type="file" accept="image/jpeg,image/png,image/webp"></div>
+  <p id="sg-art-retry" hidden>A previously uploaded file is available in this slot. Submit its details to finish the upload.</p>
+  <label><input id="sg-art-rights" type="checkbox" required> I have permission to share this artwork publicly and agree to have it reviewed.</label>
+  <button id="sg-art-submit" type="submit" class="sg-art-primary">Submit for review</button>
+  <p>Five images per account for now. Contact the site owner to remove a submission or free a slot.</p>
+ </form>
+ <h3>Coloring gallery</h3><div id="sg-art-list"></div><button id="sg-art-more" type="button" hidden>Load more artwork</button>
+</dialog>
+<script id="sg-art-script">
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id), d=$('sg-art-dialog'), form=$('sg-art-form'), list=$('sg-art-list'), slot=$('sg-art-slot');
+ const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+ const status=(msg='',err=false)=>{$('sg-art-status').textContent=msg;$('sg-art-status').dataset.error=String(err);};
+ let client=null,uid=null,profile=false,busy=false,revision=0,offset=0,loading=false,slots=new Map();
+ const path=(id,n)=>id+'/art-'+n+'.jpg';
+ function open(){if(!d.open)d.showModal();refresh();}
+ const home=el('button','Community artwork');home.type='button';home.id='sg-art-open';home.onclick=open;$('sg-community-entry').append(home);
+ const forum=el('button','Coloring gallery');forum.type='button';forum.id='sg-art-from-forum';forum.onclick=()=>{$('sg-forum-dialog').close();open();};$('sg-f-refresh').after(forum);
+ $('sg-art-close').onclick=()=>{if(!busy)d.close();};d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});$('sg-art-refresh').onclick=()=>{if(!busy)refresh();};$('sg-art-account').onclick=()=>{if(!busy){d.close();window.sgForumAccount.open();}};
+ function selectSlot(){const s=slots.get(Number(slot.value));$('sg-art-file-wrap').hidden=!!s?.uploaded;$('sg-art-file').required=!!s&&!s.uploaded;$('sg-art-retry').hidden=!s?.uploaded;}
+ slot.onchange=selectSlot;
+ async function refresh(){const rev=++revision;offset=0;loading=false;form.hidden=true;list.replaceChildren();$('sg-art-more').hidden=true;status('Loading artwork…');try{
+  client=await window.sgForumAccount.client();const a=await client.auth.getSession();if(a.error)throw a.error;if(rev!==revision)return;uid=a.data.session?.user?.id||null;profile=false;
+  if(uid){const p=await client.from('profiles').select('id').eq('id',uid).maybeSingle();if(p.error)throw p.error;if(rev!==revision)return;profile=!!p.data;}
+  $('sg-art-account').textContent=uid?(profile?'My Account':'Complete your profile'):'Sign In / Join';
+  if(profile){await loadSlots(rev);if(rev!==revision)return;}
+  await loadMore(rev);
+ }catch(e){if(rev===revision)status('Could not load artwork: '+(e.message||'Try again.'),true);}}
+ async function loadSlots(rev){const id=uid;const [rows,files]=await Promise.all([client.from('artwork_submissions').select('image_url').eq('user_id',id),client.storage.from('community-art').list(id,{limit:100})]);if(rows.error)throw rows.error;if(files.error)throw files.error;if(rev!==revision)return;const used=new Set(rows.data.map(x=>x.image_url)),uploaded=new Set(files.data.map(x=>x.name));slots=new Map();slot.replaceChildren();let count=0;for(let n=1;n<=5;n++){const name='art-'+n+'.jpg';if(used.has(path(id,n))){count++;continue;}const exists=uploaded.has(name);slots.set(n,{uploaded:exists});const opt=el('option',exists?'Slot '+n+' — finish previous upload':'Slot '+n+' — new image');opt.value=String(n);slot.append(opt);}form.hidden=!slots.size;$('sg-art-quota').textContent=count+' of 5 submission slots used.';selectSlot();if(!slots.size)status('Your five submission slots are full.');}
+ async function loadMore(rev=revision){if(loading)return;loading=true;$('sg-art-more').disabled=true;try{const r=await client.from('artwork_submissions').select('id,user_id,title,scripture_or_saint,image_url,is_approved,created_at,profiles(display_name)').order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+11);if(r.error)throw r.error;if(rev!==revision)return;for(const row of r.data){const card=el('article');card.className='sg-art-card';card.append(el('h3',row.title),el('p','By '+(row.profiles?.display_name||'Member')+(row.scripture_or_saint?' • '+row.scripture_or_saint:'')));if(!row.is_approved)card.append(el('p','Awaiting approval — visible only to you and site administrators.'));const img=el('img');img.alt=row.title;img.loading='lazy';img.referrerPolicy='no-referrer';card.append(img);list.append(card);client.storage.from('community-art').createSignedUrl(row.image_url,300).then(s=>{if(rev!==revision)return;if(s.error){img.replaceWith(el('p','Image unavailable.'));return;}img.src=s.data.signedUrl;img.onerror=()=>img.replaceWith(el('p','Image unavailable. Refresh to retry.'));}).catch(()=>{if(rev===revision)img.replaceWith(el('p','Image unavailable.'));});}offset+=r.data.length;$('sg-art-more').hidden=r.data.length<12;if(offset===0)list.append(el('p','No artwork yet. Be the first to contribute.'));status(profile&&!slots.size?'Your five submission slots are full.':'');}catch(e){if(rev===revision)status('Could not load gallery: '+e.message,true);}finally{if(rev===revision){loading=false;$('sg-art-more').disabled=false;}}}
+ $('sg-art-more').onclick=()=>loadMore();
+ async function compress(file){if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024)throw Error('Choose a JPG, PNG or WebP image under 15 MB.');const bmp=await createImageBitmap(file);try{const scale=Math.min(1,1800/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);for(const q of [.88,.76,.64,.5]){const b=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',q));if(b&&b.size<=500000)return b;}throw Error('This image is too large after compression. Try a smaller image.');}finally{bmp.close();}}
+ form.onsubmit=async e=>{e.preventDefault();if(busy||!profile||!uid)return;const id=uid,n=Number(slot.value),s=slots.get(n),title=$('sg-art-title').value.trim(),subject=$('sg-art-subject').value.trim();if(!s||!title||!$('sg-art-rights').checked)return;busy=true;$('sg-art-submit').disabled=true;$('sg-art-close').disabled=true;$('sg-art-refresh').disabled=true;$('sg-art-account').disabled=true;status('Submitting artwork…');try{const key=path(id,n);if(!s.uploaded){const blob=await compress($('sg-art-file').files[0]);const a=await client.auth.getSession();if(a.data.session?.user?.id!==id)throw Error('Please sign in again.');const u=await client.storage.from('community-art').upload(key,blob,{contentType:'image/jpeg',upsert:false});if(u.error)throw u.error;s.uploaded=true;}
+ const r=await client.from('artwork_submissions').insert({user_id:id,title,scripture_or_saint:subject||null,image_url:key});if(r.error)throw r.error;form.reset();await refresh();status('Artwork submitted for review. Thank you!');
+ }catch(e){const msg=e.message||'Try again.';await refresh();status('Could not finish submission: '+msg+' If your file uploaded, choose its existing slot to retry.',true);}finally{busy=false;for(const id of ['sg-art-submit','sg-art-close','sg-art-refresh','sg-art-account'])$(id).disabled=false;}};
+ window.addEventListener('sg-account-changed',()=>{if(d.open&&!busy){form.reset();refresh();}});
+ d.addEventListener('close',()=>{revision++;list.replaceChildren();form.reset();form.hidden=true;});
+})();
+</script>
+
 </body>
 </html>
