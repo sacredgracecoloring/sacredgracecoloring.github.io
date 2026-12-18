@@ -2666,5 +2666,205 @@ body #farmsie-menu #sg-history-entry p{font:400 15px/1.5 system-ui,sans-serif!im
 .sg-history-card-wrap{min-width:0;display:flex;flex-direction:column;gap:6px}.sg-history-card-wrap .farmsie-picture-card{width:100%;flex:1}.sg-history-card-wrap>a{font-size:13px;background:#6b2d38}
 #sg-history-entry a:focus-visible,.sg-history-card-wrap>a:focus-visible{outline:3px solid #b18547;outline-offset:3px}
 </style>
+<!-- Sacred Grace member accounts: phase 1; independent of the newsletter and coloring tools. -->
+<style id="sg-account-style">
+body #farmsie-menu > h2 {padding-right:108px!important;text-align:left;min-height:44px;box-sizing:border-box;display:flex;align-items:center;}
+body #farmsie-menu.sg-home > h2 {padding-right:116px!important;min-height:74px;}
+body #farmsie-menu #sg-home-account {position:absolute;right:13px;top:12px;z-index:2;}
+body #farmsie-menu.sg-home #sg-home-account {top:16px;}
+body .sg-account-open {min-height:44px;border:1px solid #dec18c;border-radius:10px;padding:7px 10px;background:#6b2d38;color:#fffaf2!important;font:700 13px/1.2 system-ui,sans-serif!important;white-space:nowrap;text-shadow:none!important;-webkit-text-stroke:0!important;cursor:pointer;}
+#sg-account-dialog {color:#312b29;background:#fffdf8;border:1px solid #d8c8a8;border-radius:18px;padding:0;width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 28px);box-sizing:border-box;overflow:auto;text-align:left;box-shadow:0 16px 64px #0005;overscroll-behavior:contain;}
+#sg-account-dialog::backdrop {background:rgba(25,26,31,.67);}
+#sg-account-dialog * {box-sizing:border-box;user-select:text;-webkit-user-select:text;}
+#sg-account-dialog [hidden] {display:none!important;}
+#sg-account-dialog .sg-ac-inner {padding:22px;}
+#sg-account-dialog .sg-ac-top {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+#sg-account-dialog .sg-ac-brand {font:700 13px/1.4 system-ui,sans-serif;color:#805e39;letter-spacing:1px;text-transform:uppercase;}
+#sg-account-dialog h2 {font:700 28px/1.15 Georgia,serif;color:#1e3a5f;margin:14px 0 8px;}
+#sg-account-dialog p,#sg-account-dialog label,#sg-account-dialog span,#sg-account-dialog small {font:400 14px/1.5 system-ui,sans-serif;color:#514b47;text-shadow:none;-webkit-text-stroke:0;}
+#sg-account-dialog p {margin:8px 0 14px;}
+#sg-account-dialog label {display:block;font-weight:600;margin:12px 0 5px;}
+#sg-account-dialog input,#sg-account-dialog textarea {display:block;width:100%;padding:11px;border:1px solid #c8bba5;border-radius:8px;background:white;color:#242424;font:400 16px/1.4 system-ui,sans-serif;}
+#sg-account-dialog textarea {resize:vertical;min-height:76px;}
+#sg-account-dialog button {border:1px solid #d8c8a8;border-radius:9px;background:#fff;color:#1e3a5f!important;font:600 14px/1.3 system-ui,sans-serif!important;padding:11px 12px;min-height:44px;cursor:pointer;text-shadow:none!important;-webkit-text-stroke:0!important;}
+#sg-account-dialog button:disabled {opacity:.55;cursor:wait;}
+#sg-account-dialog button.sg-ac-primary {display:block;width:100%;margin-top:16px;background:#6b2d38;color:#fff!important;border-color:#6b2d38;}
+#sg-account-dialog .sg-ac-switch {display:flex;gap:8px;margin:16px 0 6px;}
+#sg-account-dialog .sg-ac-switch button {flex:1;}
+#sg-account-dialog .sg-ac-switch button[aria-pressed="true"] {background:#1e3a5f;color:#fff!important;border-color:#1e3a5f;}
+#sg-account-dialog .sg-ac-link {border:0;background:transparent;text-decoration:underline;padding:8px 0;}
+#sg-account-dialog #sg-ac-message {white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;font-size:14px;}
+#sg-account-dialog #sg-ac-message[data-error="true"] {color:#9c2932;}
+#sg-account-dialog button:focus-visible,#sg-account-dialog input:focus-visible,#sg-account-dialog textarea:focus-visible,.sg-account-open:focus-visible {outline:3px solid #b18547;outline-offset:2px;}
+</style>
+<dialog id="sg-account-dialog" aria-labelledby="sg-ac-title">
+  <div class="sg-ac-inner">
+    <div class="sg-ac-top"><span class="sg-ac-brand">✝ Sacred Grace Coloring Club</span><button type="button" id="sg-ac-close" aria-label="Close member window">✕</button></div>
+    <h2 id="sg-ac-title">Welcome back</h2>
+    <p id="sg-ac-intro">A free account for faith, art and fellowship. No account is needed to color or print.</p>
+    <div class="sg-ac-switch" id="sg-ac-tabs"><button type="button" data-sg-mode="login" aria-pressed="true">Sign In</button><button type="button" data-sg-mode="signup" aria-pressed="false">Join Club</button></div>
+    <form id="sg-ac-form">
+      <div id="sg-ac-name-wrap" hidden><label for="sg-ac-name">Public display name</label><input id="sg-ac-name" autocomplete="nickname" maxlength="60" placeholder="Choose a nickname"><small>Visible to other visitors. Do not enter private information.</small></div>
+      <div id="sg-ac-email-wrap"><label for="sg-ac-email">Email address</label><input id="sg-ac-email" type="email" autocomplete="email" maxlength="254" required></div>
+      <div id="sg-ac-password-wrap"><label for="sg-ac-password">Password</label><input id="sg-ac-password" type="password" autocomplete="current-password" maxlength="128" required></div>
+      <button type="submit" class="sg-ac-primary" id="sg-ac-submit">Sign In</button>
+      <button type="button" class="sg-ac-link" id="sg-ac-forgot">Forgot your password?</button>
+      <button type="button" class="sg-ac-link" id="sg-ac-back" hidden>Back to Sign In</button>
+    </form>
+    <form id="sg-ac-profile" hidden>
+      <p id="sg-ac-member-email"></p>
+      <label for="sg-ac-display">Public display name</label><input id="sg-ac-display" required maxlength="60" autocomplete="nickname">
+      <label for="sg-ac-bio">Public biography (optional)</label><textarea id="sg-ac-bio" maxlength="500" rows="3"></textarea>
+      <p>Your display name and biography will be public when saved. Keep personal information out of them. Your email is not included in your public profile.</p>
+      <p>Membership and the email newsletter are separate. You can still get the free coloring pack from the original signup form.</p>
+      <button type="submit" class="sg-ac-primary">Save Profile</button>
+      <button type="button" class="sg-ac-link" id="sg-ac-signout">Sign Out</button>
+    </form>
+    <p id="sg-ac-message" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
+<script id="sg-account-script">
+(() => {
+  'use strict';
+  const URL = 'https://avblqctnqrmxuqmingec.supabase.co';
+  const KEY = 'sb_publishable_NZCLotwV1pHL0Wx9R_v34g_9uG6ftRl';
+  const RETURN_URL = 'https://sacredgracecoloring.github.io/';
+  const $ = id => document.getElementById(id);
+  const dialog = $('sg-account-dialog'), form = $('sg-ac-form'), profileForm = $('sg-ac-profile');
+  const buttons = [];
+  const addButton = (parent,id) => {
+    const button = document.createElement('button');
+    button.type='button'; button.id=id; button.className='sg-account-open';
+    button.textContent='Sign In / Join'; button.setAttribute('aria-haspopup','dialog');
+    button.addEventListener('click', () => openAccount());
+    parent.append(button); buttons.push(button); return button;
+  };
+  addButton($('farmsie-menu'),'sg-home-account');
+  // Preserve the original free-pack newsletter link on the homepage. In the compact
+  // coloring toolbar, use the existing Join button's space for the member account.
+  const oldJoin = document.querySelector('header .sg-join-header');
+  const editorButton=addButton(document.querySelector('header'),'sg-editor-account');
+  if(oldJoin) oldJoin.replaceWith(editorButton);
+  let client, initPromise, session=null, mode='login', recovery=false, busy=false, profileExists=false, profileReady=false, revision=0;
+  const message = (text='',error=false) => { $('sg-ac-message').textContent=text; $('sg-ac-message').dataset.error=String(error); };
+  function setBusy(value) {
+    busy=value;
+    dialog.setAttribute('aria-busy',String(value));
+    dialog.querySelectorAll('button:not(#sg-ac-close)').forEach(b=>b.disabled=value);
+  }
+  function setMode(next,clear=true) {
+    mode=next;
+    if(clear) message();
+    const member=next==='profile', signup=next==='signup', forgot=next==='forgot', reset=next==='reset';
+    form.hidden=member; profileForm.hidden=!member;
+    $('sg-ac-tabs').hidden=member||forgot||reset;
+    $('sg-ac-name-wrap').hidden=!signup; $('sg-ac-name').required=signup;
+    $('sg-ac-email-wrap').hidden=reset; $('sg-ac-email').required=!member&&!reset;
+    $('sg-ac-password-wrap').hidden=forgot; $('sg-ac-password').required=!member&&!forgot;
+    $('sg-ac-password').minLength=(signup||reset)?8:1;
+    $('sg-ac-password').autocomplete=signup||reset?'new-password':'current-password';
+    $('sg-ac-forgot').hidden=next!=='login'; $('sg-ac-back').hidden=!forgot;
+    $('sg-ac-title').textContent=({login:'Welcome back',signup:'Join the Coloring Club',forgot:'Reset your password',reset:'Choose a new password',profile:'Your member profile'})[next];
+    $('sg-ac-intro').textContent=member?'Make Sacred Grace your own.':reset?'Enter a new password of at least 8 characters.':forgot?'Enter your account email to request a recovery link.':'A free account for faith, art and fellowship. No account is needed to color or print.';
+    $('sg-ac-submit').textContent=({login:'Sign In',signup:'Create Free Account',forgot:'Send Reset Link',reset:'Save New Password',profile:''})[next];
+    dialog.querySelectorAll('[data-sg-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sgMode===next)));
+    $('sg-ac-password').value='';
+  }
+  function updateButtons(){buttons.forEach(b=>b.textContent=session?'My Account':'Sign In / Join');}
+  function applySession(next){if(session?.user?.id!==next?.user?.id){revision++;profileReady=false;profileExists=false;profileForm.reset();$('sg-ac-member-email').textContent='';}session=next;updateButtons();}
+  async function loadProfile(){
+    if(!session || recovery) return;
+    const uid=session.user.id, rev=++revision;
+    profileReady=false;
+    $('sg-ac-member-email').textContent='Signed in as '+(session.user.email||'member');
+    setBusy(true);
+    try {
+      const {data,error}=await client.from('profiles').select('display_name,bio,role_badge').eq('id',uid).maybeSingle();
+      if(rev!==revision||session?.user.id!==uid)return;
+      if(error)throw error;
+      profileExists=!!data; profileReady=true;
+      $('sg-ac-display').value=(data?.display_name||session.user.user_metadata?.display_name||'').slice(0,60);
+      $('sg-ac-bio').value=(data?.bio||'').slice(0,500);
+      if(!data) message('Choose a public display name and save your profile to finish setup.');
+    } catch(error){if(rev===revision)message('Could not load your profile. Close and reopen My Account to retry. '+error.message,true);}
+    finally {if(rev===revision)setBusy(false);}
+  }
+  function showSignedIn(){setMode('profile');return loadProfile();}
+  function showRecovery(){recovery=true;setMode('reset');if(!dialog.open)dialog.showModal();}
+  async function init(){
+    if(initPromise)return initPromise;
+    initPromise=(async()=>{
+      if(!window.supabase?.createClient){await new Promise((resolve,reject)=>{
+        const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error('Could not load the membership service. Please try again.'));};document.head.append(script);
+      });}
+      client=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      client.auth.onAuthStateChange((event,next)=>{
+        applySession(next);
+        // Do not call Supabase APIs inside the auth callback itself.
+        if(event==='PASSWORD_RECOVERY'){recovery=true;setTimeout(showRecovery,0);}
+        if(event==='SIGNED_OUT'){recovery=false;setBusy(false);if(dialog.open)setMode('login');}
+      });
+      const {data,error}=await client.auth.getSession();if(error)throw error;applySession(data.session);
+      const hash=new URLSearchParams(location.hash.slice(1));
+      if(hash.get('type')==='recovery'&&session)showRecovery();
+      if(hash.get('error_description')){if(!dialog.open)dialog.showModal();message(hash.get('error_description'),true);}
+    })().catch(error=>{initPromise=null;throw error;});
+    return initPromise;
+  }
+  async function openAccount(){
+    if(!dialog.open)dialog.showModal();
+    if(busy)return;
+    setBusy(true);message('Connecting…');
+    try{await init();if(recovery){showRecovery();setBusy(false);}else if(session){await showSignedIn();}else{setMode('login');setBusy(false);}}
+    catch(error){setBusy(false);message(error.message,true);}
+  }
+  $('sg-ac-close').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{$('sg-ac-password').value='';});
+  dialog.querySelectorAll('[data-sg-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.sgMode));
+  $('sg-ac-forgot').onclick=()=>setMode('forgot');$('sg-ac-back').onclick=()=>setMode('login');
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();if(busy)return;
+    const action=mode,email=$('sg-ac-email').value.trim(),password=$('sg-ac-password').value,displayName=$('sg-ac-name').value.trim();
+    setBusy(true);message('Please wait…');
+    try{
+      await init();let result;
+      if(action==='signup'){
+        if(!displayName)throw new Error('Please choose a display name.');
+        result=await client.auth.signUp({email,password,options:{emailRedirectTo:RETURN_URL,data:{display_name:displayName}}});
+        if(result.error)throw result.error;
+        if(result.data.session){applySession(result.data.session);await showSignedIn();}
+        else {setMode('login');message('If registration is available for this email, check your inbox for a confirmation link, then sign in.');}
+      }else if(action==='login'){
+        result=await client.auth.signInWithPassword({email,password});if(result.error)throw result.error;
+        applySession(result.data.session);await showSignedIn();
+      }else if(action==='forgot'){
+        result=await client.auth.resetPasswordForEmail(email,{redirectTo:RETURN_URL});if(result.error)throw result.error;
+        setMode('login');message('If the account exists and email delivery is configured, you will receive a reset link.');
+      }else if(action==='reset'){
+        if(!recovery||!session)throw new Error('Open a valid password recovery link first.');
+        result=await client.auth.updateUser({password});if(result.error)throw result.error;
+        recovery=false;await showSignedIn();message('Your password has been updated.');
+      }
+    }catch(error){message(error.message||'Membership request failed.',true);}
+    finally{$('sg-ac-password').value='';setBusy(false);}
+  });
+  profileForm.addEventListener('submit',async event=>{
+    event.preventDefault();if(busy||!session||recovery)return;
+    if(!profileReady){message('Reopen My Account to load your profile before saving.',true);return;}
+    const display_name=$('sg-ac-display').value.trim(),bio=$('sg-ac-bio').value.trim(),uid=session.user.id;
+    if(!display_name){message('Please enter a display name.',true);return;}
+    setBusy(true);message('Saving profile…');
+    try {
+      const query=profileExists?client.from('profiles').update({display_name,bio}).eq('id',uid):client.from('profiles').insert({id:uid,display_name,bio});
+      const {data,error}=await query.select('id').single();if(error)throw error;if(!data)throw new Error('Profile was not saved.');
+      profileExists=true;message('Your public member profile has been saved.');
+    }catch(error){message(error.message||'Could not save profile.',true);}finally{setBusy(false);}
+  });
+  $('sg-ac-signout').onclick=async()=>{if(busy||!client)return;setBusy(true);try{const {error}=await client.auth.signOut();if(error)throw error;applySession(null);recovery=false;setMode('login');message('You have signed out.');}catch(error){message(error.message,true);}finally{setBusy(false);}};
+  // Restore a saved session and process confirmation/recovery links without blocking the coloring app.
+  init().catch(error=>{if(dialog.open)message(error.message,true);});
+})();
+</script>
+
 </body>
 </html>
