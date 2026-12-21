@@ -1407,6 +1407,54 @@ data-color="rgba(93,64,55,255)">
 
 </div>
 
+<script id="sg-preview-protection">
+// Preview canvases discourage native image-file sharing. Original files remain public on GitHub Pages.
+(() => {
+ const size=400;
+ function paint(canvas,img,square){
+  const nw=img.naturalWidth,nh=img.naturalHeight;if(!nw||!nh)return;
+  const scale=Math.min(size/nw,size/nh,1),w=Math.max(1,Math.round(nw*scale)),h=Math.max(1,Math.round(nh*scale));
+  canvas.width=square?size:w;canvas.height=square?size:h;
+  const c=canvas.getContext('2d');if(!c)return;
+  c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);
+  const x=(canvas.width-w)/2,y=(canvas.height-h)/2;c.drawImage(img,x,y,w,h);
+  c.save();c.translate(x+w/2,y+h/2);c.rotate(-Math.PI/12);
+  c.font='600 '+Math.max(9,Math.round(Math.min(w,h)*.067))+'px system-ui, sans-serif';
+  c.textAlign='center';c.textBaseline='middle';c.globalAlpha=.55;c.lineWidth=2.5;c.strokeStyle='#fff';c.fillStyle='#454545';
+  c.strokeText('Sacred Grace Coloring',0,0,w*.94);c.fillText('Sacred Grace Coloring',0,0,w*.94);c.restore();
+ }
+ function load(canvas,src,square){return new Promise(resolve=>{
+  const img=new Image();img.decoding='async';
+  img.onload=()=>{try{paint(canvas,img,square);resolve(true);}catch{resolve(false);}};
+  img.onerror=()=>resolve(false);img.src=src;
+ });}
+ const pending=new WeakMap();
+ const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const entry of entries){if(!entry.isIntersecting)continue;const c=entry.target;observer.unobserve(c);const job=pending.get(c);pending.delete(c);if(job&&c.isConnected)load(c,job.src,job.square);}
+ },{rootMargin:'160px'}):null;
+ if(observer&&typeof MutationObserver==='function')new MutationObserver(records=>{
+  for(const r of records)for(const node of r.removedNodes){if(node.nodeType!==1||node.isConnected)continue;
+   if(node.matches('canvas.sg-art-preview')){observer.unobserve(node);pending.delete(node);}
+   for(const c of node.querySelectorAll('canvas.sg-art-preview'))if(!c.isConnected){observer.unobserve(c);pending.delete(c);}
+  }
+ }).observe(document.documentElement,{childList:true,subtree:true});
+ function create(src,title,square=true){const canvas=document.createElement('canvas');canvas.className='sg-art-preview';canvas.width=size;canvas.height=size;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title||'Coloring page preview');canvas.draggable=false;
+  if(observer&&square){pending.set(canvas,{src,square});observer.observe(canvas);}else load(canvas,src,square);return canvas;
+ }
+ window.sgArtPreview={create,load};
+ const protectedArea='#canvas-container, .farmsie-picture-card, #sg-season-art, .sg-saved-preview canvas';
+ for(const event of ['contextmenu','dragstart'])document.addEventListener(event,e=>{if(e.target instanceof Element&&e.target.closest(protectedArea))e.preventDefault();},true);
+})();
+</script>
+<style id="sg-art-protection-style">
+#canvas-container,#coloring-canvas,.farmsie-picture-card,.sg-art-preview,#sg-season-art,.sg-saved-preview canvas{-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-user-select:none;user-select:none;}
+body #farmsie-menu .farmsie-picture-card canvas.sg-art-preview{display:block;width:100%;height:auto;aspect-ratio:1;background:white;margin:0;border-radius:0;pointer-events:none;}
+#sg-season-art canvas.sg-art-preview{display:block;width:auto;max-width:100%;height:auto;max-height:300px;object-fit:contain;pointer-events:none;}
+body #farmsie-menu .sg-saved-preview canvas:focus-visible{outline:3px solid #b18547;outline-offset:-3px;}
+</style>
+<script>
+(() => {const img=document.querySelector('#sg-season-art img');if(img){const preview=window.sgArtPreview.create(img.src,img.alt,false);preview.width=img.width;preview.height=img.height;img.replaceWith(preview);}})();
+</script>
 <script>
 (function() {
 
@@ -1421,10 +1469,7 @@ data-color="rgba(93,64,55,255)">
         card.type = 'button';
         card.className = 'farmsie-picture-card';
 
-        const picture = document.createElement('img');
-
-        picture.src = pageImages[number];
-        picture.alt = pageDetails[number].name;
+        const picture = window.sgArtPreview.create(pageImages[number], pageDetails[number].name);
 
         const title = document.createElement('span');
         title.textContent = pageDetails[number].name;
@@ -1544,11 +1589,7 @@ data-color="rgba(93,64,55,255)">
         card.className = 'farmsie-picture-card';
 
         if (image) {
-            const picture = document.createElement('img');
-            picture.loading = 'lazy';
-            picture.decoding = 'async';
-            picture.src = image;
-            picture.alt = title;
+            const picture = window.sgArtPreview.create(image, title);
             card.appendChild(picture);
         }
 
@@ -1720,9 +1761,8 @@ function showCategories() {
     preview.setAttribute('aria-label', 'Your coloring progress');
 
     preview.innerHTML = `
-        <img alt="Your saved coloring"
-             hidden
-             style="display:none; width:100%; height:auto;">
+        <canvas class="sg-art-preview" aria-label="Your saved coloring"
+             hidden style="display:none; width:100%; height:auto;"></canvas>
         <p class="preview-message" role="status">
             Loading your saved coloring…
         </p>
@@ -1784,7 +1824,7 @@ categoryRow.style.cssText = `
     // Read existing saved artwork without changing it.
     (async () => {
         const message = preview.querySelector('.preview-message');
-        const image = preview.querySelector('img');
+        const image = preview.querySelector('canvas');
 
         try {
             await saveQueue;
@@ -1817,10 +1857,10 @@ categoryRow.style.cssText = `
                 if (!preview.isConnected) return;
 
                 const url = URL.createObjectURL(saved.png);
-                image.onload = image.onerror = () => {
-                    URL.revokeObjectURL(url);
-                };
-                image.src = url;
+                const loaded = await window.sgArtPreview.load(image,url,false);
+                URL.revokeObjectURL(url);
+                if (!preview.isConnected) return;
+                if (!loaded) continue;
                 image.hidden = false;
                 image.style.display = 'block';
                 preview.classList.add('has-saved-art');
@@ -2585,6 +2625,15 @@ body #farmsie-tools #palette-container .color-btn {min-height:32px;width:32px;he
   b.onclick=()=>window.farmsieSetZoom(percent);more.content.querySelector('#farmsie-extra-controls').append(b);
  }
  more.content.querySelector('#farmsie-export-controls').append(...document.querySelector('body > footer').children);
+ const share=document.createElement('button');share.type='button';share.id='sg-share-page-link';share.textContent='🔗 Share Page';share.title='Share a link to this coloring page, not the image file';
+ const status=document.createElement('p');status.id='sg-share-status';status.setAttribute('role','status');status.hidden=true;
+ share.onclick=async()=>{
+  const url=new URL(window.location.pathname,window.location.origin);url.searchParams.set('page',String(currentPage));
+  const title=pageDetails[currentPage]?.name||'Sacred Grace Coloring';status.hidden=true;
+  if(typeof navigator.share==='function'){try{await navigator.share({title:title+' | Sacred Grace Coloring',text:'Color this page at Sacred Grace Coloring',url:url.href});return;}catch(e){if(e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(url.href);status.textContent='Coloring page link copied!';status.hidden=false;}catch{window.prompt('Copy this coloring page link:',url.href);}
+ };
+ more.content.querySelector('#farmsie-export-controls').append(share,status);
  tools.replaceChildren(draw.d,erase,move,undo,more.d);
  function close(){draw.d.open=false;more.d.open=false;}
  for(const d of [draw.d,more.d])d.addEventListener('toggle',()=>{if(d.open)(d===draw.d?more.d:draw.d).open=false;});
