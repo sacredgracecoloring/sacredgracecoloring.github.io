@@ -335,7 +335,7 @@ body #canvas-container {bottom:260px;}
 <body>
     <header>
         <button class="nav-btn" onclick="changePage(-1)">◀ Prev</button>
-        <h1 id="page-title">Mary at the Foot of the Cross • 1/30</h1>
+        <h1 id="page-title">Mary at the Foot of the Cross • 1/40</h1>
         <a class="sg-join-header sg-join-link" data-join-location="header" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer" aria-label="Join Sacred Grace Bible Coloring Club (opens in new tab)">♡ Join</a>
         <button class="nav-btn" onclick="changePage(1)">Next ▶</button>
     </header>
@@ -402,7 +402,7 @@ data-color="rgba(93,64,55,255)">
         const canvas = document.getElementById('coloring-canvas');
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-        // Keep original IDs 24–28 and filenames so previously saved coloring remains accessible. Existing artwork uses IDs 29–46; new artwork uses IDs 47–53.
+        // Keep original IDs 24–28 and filenames so previously saved coloring remains accessible. Existing artwork uses IDs 29–53; new artwork uses IDs 54–63.
         let currentPage = 24;
         const pageImages = {
             24: "jesus_mary_at_cross.png",
@@ -435,6 +435,16 @@ data-color="rgba(93,64,55,255)">
             51: "jesus_knocking_door.webp",
             52: "jesus_crowned_thorns.webp",
             53: "sacred_heart_jesus.png",
+            54: "flight_into_egypt.png",
+            55: "our_lady_of_guadalupe_rose_border.png",
+            56: "saint_mary_of_egypt.png",
+            57: "saint_joseph_of_cupertino.png",
+            58: "holy_spirit_dove_and_lilies.png",
+            59: "dream_of_saint_joseph_workshop.png",
+            60: "immaculate_heart_of_mary.png",
+            61: "mary_in_quiet_prayer.png",
+            62: "our_lady_of_guadalupe_engraving.png",
+            63: "our_lady_of_aparecida.png",
         };
         const totalPages = Object.keys(pageImages).length;
         // Allow email subscribers to open the exact coloring page shared in a newsletter.
@@ -443,7 +453,7 @@ data-color="rgba(93,64,55,255)">
         if (hasRequestedPage) {
             currentPage = Number(requestedPage);
         }
-        const pageDetails = {"24": {"name": "Mary at the Foot of the Cross", "tags": "virgin mary jesus crucifixion mother sorrow calvary"}, "25": {"name": "The Three Crosses at Calvary", "tags": "jesus crucifixion golgotha thieves three crosses"}, "26": {"name": "Jesus Prays", "tags": "jesus prayer kneeling jerusalem"}, "27": {"name": "Jesus Carries the Cross", "tags": "jesus passion via dolorosa cross"}, "28": {"name": "Saint Michael the Archangel", "tags": "michael archangel angels sword shield spiritual battle"}, "29": {"name": "Saint Francis of Assisi", "tags": "francis assisi birds animals creation nature peace franciscan friar"}, "30": {"name": "The Annunciation", "tags": "mary virgin gabriel angel annunciation luke 1 holy spirit lily fiat advent christmas"}, "31": {"name": "Saint Thérèse of Lisieux", "tags": "therese lisieux little flower roses crucifix carmelite nun love humility"}, "32": {"name": "Saint Joseph the Worker", "tags": "joseph carpenter work employment family labor lily workshop"}, "33": {"name": "The Holy Spirit", "tags": "holy spirit dove lilies floral flowers sacred symbols pentecost peace stained glass"}, "34": {"name": "Saint Carlo Acutis", "tags": "carlo acutis young youth teenager rosary technology computer eucharist"}, "35": {"name": "Saint Michael the Archangel: Victory over the Dragon", "tags": "michael archangel angel sword shield dragon protection courage revelation"}, "36": {"name": "Jesus Comforting a Woman", "tags": "jesus compassion comfort healing grief sorrow hope love mercy"}, "37": {"name": "Saint Rita of Cascia", "tags": "rita cascia roses nun prayer hope impossible causes perseverance"}, "38": {"name": "Isaiah’s Prophecy", "tags": "isaiah prophet prophecy messiah advent christmas isaiah 7 9"}, "39": {"name": "The Visitation", "tags": "mary elizabeth visitation advent christmas luke 1"}, "40": {"name": "Joseph’s Dream", "tags": "joseph angel dream advent christmas matthew 1"}, "41": {"name": "Journey to Bethlehem", "tags": "mary joseph donkey bethlehem advent christmas luke 2"}, "42": {"name": "The Nativity", "tags": "birth of jesus mary joseph manger christmas luke 2"}, "43": {"name": "Angels Appearing to the Shepherds", "tags": "angels shepherds sheep good news bethlehem christmas luke 2"}, "44": {"name": "The Shepherds’ Visit", "tags": "shepherds visit baby jesus nativity manger christmas luke 2"}, "45": {"name": "The Journey of the Magi", "tags": "three wise men kings magi camels star bethlehem epiphany christmas matthew 2"}, "46": {"name": "The Adoration of the Magi", "tags": "three wise men kings magi gifts gold frankincense myrrh epiphany christmas matthew 2"}, "47": {"name": "Saint Joseph in the Workshop", "tags": "joseph worker carpenter lily labor employment family workshop"}, "48": {"name": "Our Lady of Guadalupe and Saint Juan Diego", "tags": "mary virgin guadalupe juan diego roses tilma mexico apparition"}, "49": {"name": "The Three Young Men in the Furnace", "tags": "daniel 3 shadrach meshach abednego fiery furnace angel faith courage old testament"}, "50": {"name": "Saint Anthony of Padua with the Child Jesus", "tags": "anthony padua franciscan child jesus infant lily scripture lost things saint"}, "51": {"name": "Jesus Knocking at the Door", "tags": "jesus knocking door revelation 3 20 faith invitation hope"}, "52": {"name": "Jesus Crowned with Thorns", "tags": "jesus christ crown thorns passion suffering cross lent"}, "53": {"name": "Sacred Heart of Jesus", "tags": "sacred heart jesus catholic devotion love mercy flame cross"}};
+        const pageDetails = {"24": {"name": "Mary at the Foot of the Cross", "tags": "virgin mary jesus crucifixion mother sorrow calvary"}, "25": {"name": "The Three Crosses at Calvary", "tags": "jesus crucifixion golgotha thieves three crosses"}, "26": {"name": "Jesus Prays", "tags": "jesus prayer kneeling jerusalem"}, "27": {"name": "Jesus Carries the Cross", "tags": "jesus passion via dolorosa cross"}, "28": {"name": "Saint Michael the Archangel", "tags": "michael archangel angels sword shield spiritual battle"}, "29": {"name": "Saint Francis of Assisi", "tags": "francis assisi birds animals creation nature peace franciscan friar"}, "30": {"name": "The Annunciation", "tags": "mary virgin gabriel angel annunciation luke 1 holy spirit lily fiat advent christmas"}, "31": {"name": "Saint Thérèse of Lisieux", "tags": "therese lisieux little flower roses crucifix carmelite nun love humility"}, "32": {"name": "Saint Joseph the Worker", "tags": "joseph carpenter work employment family labor lily workshop"}, "33": {"name": "The Holy Spirit", "tags": "holy spirit dove lilies floral flowers sacred symbols pentecost peace stained glass"}, "34": {"name": "Saint Carlo Acutis", "tags": "carlo acutis young youth teenager rosary technology computer eucharist"}, "35": {"name": "Saint Michael the Archangel: Victory over the Dragon", "tags": "michael archangel angel sword shield dragon protection courage revelation"}, "36": {"name": "Jesus Comforting a Woman", "tags": "jesus compassion comfort healing grief sorrow hope love mercy"}, "37": {"name": "Saint Rita of Cascia", "tags": "rita cascia roses nun prayer hope impossible causes perseverance"}, "38": {"name": "Isaiah’s Prophecy", "tags": "isaiah prophet prophecy messiah advent christmas isaiah 7 9"}, "39": {"name": "The Visitation", "tags": "mary elizabeth visitation advent christmas luke 1"}, "40": {"name": "Joseph’s Dream", "tags": "joseph angel dream advent christmas matthew 1"}, "41": {"name": "Journey to Bethlehem", "tags": "mary joseph donkey bethlehem advent christmas luke 2"}, "42": {"name": "The Nativity", "tags": "birth of jesus mary joseph manger christmas luke 2"}, "43": {"name": "Angels Appearing to the Shepherds", "tags": "angels shepherds sheep good news bethlehem christmas luke 2"}, "44": {"name": "The Shepherds’ Visit", "tags": "shepherds visit baby jesus nativity manger christmas luke 2"}, "45": {"name": "The Journey of the Magi", "tags": "three wise men kings magi camels star bethlehem epiphany christmas matthew 2"}, "46": {"name": "The Adoration of the Magi", "tags": "three wise men kings magi gifts gold frankincense myrrh epiphany christmas matthew 2"}, "47": {"name": "Saint Joseph in the Workshop", "tags": "joseph worker carpenter lily labor employment family workshop"}, "48": {"name": "Our Lady of Guadalupe and Saint Juan Diego", "tags": "mary virgin guadalupe juan diego roses tilma mexico apparition"}, "49": {"name": "The Three Young Men in the Furnace", "tags": "daniel 3 shadrach meshach abednego fiery furnace angel faith courage old testament"}, "50": {"name": "Saint Anthony of Padua with the Child Jesus", "tags": "anthony padua franciscan child jesus infant lily scripture lost things saint"}, "51": {"name": "Jesus Knocking at the Door", "tags": "jesus knocking door revelation 3 20 faith invitation hope"}, "52": {"name": "Jesus Crowned with Thorns", "tags": "jesus christ crown thorns passion suffering cross lent"}, "53": {"name": "Sacred Heart of Jesus", "tags": "sacred heart jesus catholic devotion love mercy flame cross"}, "54": {"name": "The Flight into Egypt", "tags": "mary joseph baby jesus holy family egypt donkey journey refuge protection matthew 2 christmas"}, "55": {"name": "Our Lady of Guadalupe — Rose Border", "tags": "mary virgin guadalupe mexico roses tilma apparition floral bold outlines"}, "56": {"name": "Saint Mary of Egypt", "tags": "mary egypt desert jordan repentance conversion healing forgiveness hope saint"}, "57": {"name": "Saint Joseph of Cupertino", "tags": "joseph cupertino franciscan friar levitation prayer students exams saint"}, "58": {"name": "The Holy Spirit — Dove and Lilies", "tags": "holy spirit dove lilies olive branches peace pentecost sacred symbols"}, "59": {"name": "The Dream of Saint Joseph — In the Workshop", "tags": "joseph sleeping angel dream carpenter workshop trust advent christmas matthew 1"}, "60": {"name": "Immaculate Heart of Mary", "tags": "mary virgin immaculate heart roses sword flame devotion love sorrow"}, "61": {"name": "Mary in Quiet Prayer", "tags": "mary virgin prayer garden peace reflection contemplation hope"}, "62": {"name": "Our Lady of Guadalupe — Engraving", "tags": "mary virgin guadalupe mexico roses tilma apparition engraving"}, "63": {"name": "Our Lady of Aparecida", "tags": "mary virgin aparecida brazil brasil crown mantle rosary devotion"}};
         let selectedColor = [255, 59, 48, 255];
         const baseImage = new Image();
         let boundaryMask = null;
@@ -1445,15 +1455,18 @@ data-color="rgba(93,64,55,255)">
         { id: 'bible', name: '📖 Old & New Testament Stories' }
     ];
     const books = [
-        { title: 'Advent & Christmas: The Birth of Jesus', category: 'advent', pages: [38, 30, 39, 40, 41, 42, 43, 44, 45, 46] },
+        { title: 'Advent & Christmas: The Birth of Jesus', category: 'advent', pages: [38, 30, 39, 40, 59, 41, 42, 43, 44, 45, 46, 54] },
         { title: 'Life of Jesus', category: 'jesus', pages: [25, 26, 27, 36, 51, 52] },
         { title: 'Mary & the Passion', category: 'mary', pages: [24] },
         { title: 'The Annunciation', category: 'mary', pages: [30] },
-        { title: 'Our Lady of Guadalupe', category: 'mary', pages: [48] },
+        { title: 'Our Lady of Guadalupe', category: 'mary', pages: [48, 55, 62] },
+        { title: 'Immaculate Heart of Mary', category: 'mary', pages: [60] },
+        { title: 'Mary in Quiet Prayer', category: 'mary', pages: [61] },
+        { title: 'Our Lady of Aparecida', category: 'mary', pages: [63] },
         { title: 'Heavenly Angels', category: 'angels', pages: [28, 35] },
-        { title: 'Saints for Everyday Life', category: 'saints', pages: [29, 31, 32, 34, 37, 47, 50] },
+        { title: 'Saints for Everyday Life', category: 'saints', pages: [29, 31, 32, 34, 37, 47, 50, 56, 57] },
         { title: 'Sacred Heart of Jesus', category: 'saints', pages: [53] },
-        { title: 'The Holy Spirit', category: 'symbols', pages: [33] },
+        { title: 'The Holy Spirit', category: 'symbols', pages: [33, 58] },
         { title: 'The Three Young Men in the Furnace', category: 'bible', pages: [49] }
     ];
 
