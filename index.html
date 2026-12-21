@@ -737,8 +737,9 @@ data-color="rgba(93,64,55,255)">
         });
 
         // Export only the current coloring page, not the surrounding app interface.
-        document.getElementById('save-picture-btn').addEventListener('click', () => {
-            if (!canvas.width || !canvas.height || !boundaryMask) {
+        document.getElementById('save-picture-btn').addEventListener('click', async () => {
+            if (!await window.sgCanExport?.()) return;
+            if (!pageReady || !canvas.width || !canvas.height || !boundaryMask) {
                 alert('The coloring page is still loading. Please try again.');
                 return;
             }
@@ -761,7 +762,8 @@ data-color="rgba(93,64,55,255)">
             }, 'image/png');
         });
 
-        document.getElementById('save-page-pdf').onclick = () => {
+        document.getElementById('save-page-pdf').onclick = async () => {
+            if (!await window.sgCanExport?.()) return;
             if (!pageReady) return alert('Wait for the picture to finish loading.');
             try { FarmsieFiles.download(FarmsieFiles.pdf(canvas), `Sacred-Grace-Page-${currentPage}.pdf`); }
             catch { alert('Could not download. Try opening Sacred Grace Coloring in your browser.'); }
@@ -806,6 +808,8 @@ data-color="rgba(93,64,55,255)">
     <button type="button" data-tool="eyedropper">💧 Eyedropper</button>
     <label>Opacity <input id="farmsie-brush-opacity" type="range" min="5" max="100" value="100" aria-label="Tool opacity"></label>
     <button type="button" data-tool="smudge">🫧 Smudge</button>
+    <button type="button" data-tool="bucket">🪣 Bucket</button>
+    <label id="sg-fill-settings" hidden>Fill tolerance <input id="sg-fill-tolerance" type="range" min="5" max="65" value="30" step="5" aria-label="Fill tolerance"><output id="sg-fill-value">30%</output><small>Lower = stricter color matching. Tap an enclosed area.</small></label>
     <button type="button" data-tool="erase">🧽 Eraser</button>
     <button type="button" data-tool="move">✋ Move</button>
     <label>Size <input id="farmsie-brush-size" type="range" min="1" max="100" value="10" step="1"></label>
@@ -897,9 +901,12 @@ data-color="rgba(93,64,55,255)">
     mode=next;
     if(toolSettings[mode])[size.value,alpha.value]=toolSettings[mode];
     updateToolReadouts();
+    tools.querySelector('#sg-fill-settings').hidden=mode!=='bucket';
     tools.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===mode);b.setAttribute('aria-pressed',String(b.dataset.tool===mode));});
   }
   const sizeInput=tools.querySelector('#farmsie-brush-size'),opacityInput=tools.querySelector('#farmsie-brush-opacity');
+  const fillTolerance=tools.querySelector('#sg-fill-tolerance');
+  fillTolerance.addEventListener('input',()=>{tools.querySelector('#sg-fill-value').textContent=fillTolerance.value+'%';});
   const sizeReadout=document.createElement('output'),opacityReadout=document.createElement('output');
   sizeInput.after(sizeReadout);opacityInput.after(opacityReadout);
   function updateToolReadouts(){
@@ -1022,10 +1029,54 @@ data-color="rgba(93,64,55,255)">
     }catch{coloringStarted=false;}
   }
   function trackCompletedColoring(completed){
-    if(!completed?.inkChanged || !['brush','pencil','crayon','highlighter','airbrush'].includes(completed.tool))return;
+    if(!completed?.inkChanged || !['brush','pencil','crayon','highlighter','airbrush','bucket'].includes(completed.tool))return;
     coloringPending=true;sendColoringStarted();
   }
   document.querySelector('script[src*="cloud.umami.is/script.js"]')?.addEventListener('load',sendColoringStarted);
+
+  // Bucket uses the immutable art boundary, not the painted black pixels.
+  // Grow only through matching pigment; extend into the boundary fringe without
+  // crossing dark ink. Paint is shaded exactly like the existing brush.
+  function bucketFill(p){
+    if(!pageReady||!layers?.active?.visible||!originalPixels||!boundaryMask)return;
+    const w=art.width,h=art.height,n=w*h,x=Math.floor(p.x),y=Math.floor(p.y),seed=y*w+x;
+    if(boundaryMask.length!==n||originalPixels.data.length!==n*4||boundaryMask[seed])return;
+    const original=originalPixels.data, visible=ctx.getImageData(0,0,w,h).data;
+    const target=activeContext(),image=target.getImageData(0,0,w,h),d=image.data;
+    const tolerance=Number(fillTolerance.value)*2.55, opacity=Number(opacityInput.value)/100;
+    const shade=(i,c)=>Math.min(255,visible[i+c]*255/Math.max(1,original[i+c]));
+    const k0=seed*4, sr=shade(k0,0),sg=shade(k0,1),sb=shade(k0,2);
+    const match=i=>{const k=i*4;return Math.max(Math.abs(shade(k,0)-sr),Math.abs(shade(k,1)-sg),Math.abs(shade(k,2)-sb))<=tolerance;};
+    const state=new Uint8Array(n),queue=new Uint32Array(n);let head=0,tail=0;
+    function enqueue(i){if(state[i]||boundaryMask[i]||!match(i))return;state[i]=1;queue[tail++]=i;}
+    enqueue(seed);
+    function neighbors(i,fn){const x=i%w;if(x>0)fn(i-1);if(x<w-1)fn(i+1);if(i>=w)fn(i-w);if(i<n-w)fn(i+w);}
+    while(head<tail)neighbors(queue[head++],enqueue);
+    // Two one-pixel fringe passes. Never grow into an unselected open region
+    // or through dark original outlines, even at high tolerance.
+    for(let pass=0,from=0;pass<2;pass++){
+      const end=tail;
+      for(let j=from;j<end;j++)neighbors(queue[j],i=>{
+        if(state[i]||!boundaryMask[i])return;
+        const k=i*4;if(Math.min(original[k],original[k+1],original[k+2])<150||!match(i))return;
+        state[i]=1;queue[tail++]=i;
+      });
+      from=end;
+    }
+    let changed=false;
+    for(let j=0;j<tail;j++){
+      const k=queue[j]*4,a=d[k+3]/255,out=opacity+a*(1-opacity);
+      if(!out)continue;
+      for(let c=0;c<3;c++){
+        const color=selectedColor[c]*original[k+c]/255;
+        const next=Math.round((color*opacity+d[k+c]*a*(1-opacity))/out);
+        if(next!==d[k+c])changed=true;d[k+c]=next;
+      }
+      const alpha=Math.round(out*255);if(alpha!==d[k+3])changed=true;d[k+3]=alpha;
+    }
+    if(!changed)return;
+    startStroke();target.putImageData(image,0,0);layers.render(ctx);gesture.inkChanged=true;window.farmsieHaptics?.pulse();
+  }
 
   // Brush and eraser draw continuously as the user slides a finger or stylus.
   // Black outlines are never overwritten, and eraser restores the original art.
@@ -1162,7 +1213,7 @@ data-color="rgba(93,64,55,255)">
       }else if(selectionStart){
         boxAt(Math.min(selectionStart.x,here.x),Math.min(selectionStart.y,here.y),Math.abs(here.x-selectionStart.x),Math.abs(here.y-selectionStart.y));
       }
-    } else if (gesture.tool !== 'eyedropper' && valid(here) && layers?.active?.visible) {
+    } else if (!['eyedropper','bucket'].includes(gesture.tool) && valid(here) && layers?.active?.visible) {
       startStroke(); stroke(gesture.p, here);
     }
     gesture.p = here; gesture.local = loc;
@@ -1186,6 +1237,8 @@ data-color="rgba(93,64,55,255)">
       tools.querySelector('#farmsie-custom-color').value='#'+selectedColor.slice(0,3).map(c=>c.toString(16).padStart(2,'0')).join('');
       document.querySelector('.color-btn.active')?.classList.remove('active');
       selectTool(previousPaintTool);
+    }else if(pageReady && gesture.tool==='bucket' && valid(p)){
+      bucketFill(p);
     }else if (pageReady && gesture.tool !== 'move' && valid(p) && layers?.active?.visible) {
       startStroke(); stroke(gesture.p, p);
     }
@@ -1333,7 +1386,7 @@ data-color="rgba(93,64,55,255)">
       </div>
       <a class="sg-join-button sg-join-link" data-join-location="gallery" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer">Get Your Free Coloring Pack</a>
       <a class="sg-printables-link" data-umami-event="Explore printable coloring pages" href="https://payhip.com/SacredGraceColoring" target="_blank" rel="noopener noreferrer">Explore Printable Coloring Pages ↗</a>
-      <p class="sg-join-note">Free to join · No account needed to color or print</p>
+      <p class="sg-join-note">Free to join · No account needed to color online</p>
     </section>
     <section id="sg-history-entry" aria-label="Faith History"><h3>Faith History &amp; Saints</h3><p>Discover the people, Scripture and stories behind the artwork.</p><a href="history.html">Explore Faith History →</a></section>
 
@@ -2522,7 +2575,7 @@ body #farmsie-tools #palette-container .color-btn {min-height:32px;width:32px;he
  const size=document.getElementById('farmsie-brush-size').closest('label');
  const color=document.getElementById('farmsie-custom-color').closest('label');
  const palette=document.getElementById('palette-container');
- draw.content.append(brush,...['pencil','crayon','highlighter','airbrush','eyedropper','smudge'].map(name=>tools.querySelector('[data-tool="'+name+'"]')),size,document.getElementById('farmsie-brush-opacity').closest('label'),color,palette);
+ draw.content.append(brush,...['pencil','crayon','highlighter','airbrush','eyedropper','smudge','bucket'].map(name=>tools.querySelector('[data-tool="'+name+'"]')),size,document.getElementById('farmsie-brush-opacity').closest('label'),document.getElementById('sg-fill-settings'),color,palette);
  tools.querySelectorAll(':scope > .farmsie-tool-panel').forEach(d=>d.remove());
  const remaining=[...tools.children].filter(e=>![erase,move,undo].includes(e));
  more.content.innerHTML=`<h3>History, zoom & settings</h3><div id="farmsie-extra-controls"></div><h3>Save & activities</h3><div id="farmsie-export-controls"></div>`;
@@ -2537,7 +2590,7 @@ body #farmsie-tools #palette-container .color-btn {min-height:32px;width:32px;he
  for(const d of [draw.d,more.d])d.addEventListener('toggle',()=>{if(d.open)(d===draw.d?more.d:draw.d).open=false;});
  document.getElementById('canvas-container').addEventListener('pointerdown',close,true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();brush.click();}});
- for(const button of [brush,erase,move,undo,...['pencil','crayon','highlighter','airbrush','eyedropper','smudge'].map(name=>tools.querySelector('[data-tool="'+name+'"]'))])button.addEventListener('click',close);
+ for(const button of [brush,erase,move,undo,...['pencil','crayon','highlighter','airbrush','eyedropper','smudge','bucket'].map(name=>tools.querySelector('[data-tool="'+name+'"]'))])button.addEventListener('click',close);
  window.dispatchEvent(new Event('resize'));
 })();
 </script>
@@ -2749,7 +2802,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
   <div class="sg-ac-inner">
     <div class="sg-ac-top"><span class="sg-ac-brand">✝ Sacred Grace Coloring Club</span><button type="button" id="sg-ac-close" aria-label="Close member window">✕</button></div>
     <h2 id="sg-ac-title">Welcome back</h2>
-    <p id="sg-ac-intro">A free account for faith, art and fellowship. No account is needed to color or print.</p>
+    <p id="sg-ac-intro">A free account for faith, art and fellowship. Color online without an account. Join free to export your artwork.</p>
     <div class="sg-ac-switch" id="sg-ac-tabs"><button type="button" data-sg-mode="login" aria-pressed="true">Sign In</button><button type="button" data-sg-mode="signup" aria-pressed="false">Join Club</button></div>
     <form id="sg-ac-form">
       <div id="sg-ac-name-wrap" hidden><label for="sg-ac-name">Public display name</label><input id="sg-ac-name" autocomplete="nickname" maxlength="60" placeholder="Choose a nickname"><small>Visible to other visitors. Do not enter private information.</small></div>
@@ -2817,7 +2870,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
     $('sg-ac-password').autocomplete=signup||reset?'new-password':'current-password';
     $('sg-ac-forgot').hidden=next!=='login'; $('sg-ac-back').hidden=!forgot;
     $('sg-ac-title').textContent=({login:'Welcome back',signup:'Join the Coloring Club',forgot:'Reset your password',reset:'Choose a new password',profile:'Your member profile'})[next];
-    $('sg-ac-intro').textContent=member?'Make Sacred Grace your own.':reset?'Enter a new password of at least 8 characters.':forgot?'Enter your account email to request a recovery link.':'A free account for faith, art and fellowship. No account is needed to color or print.';
+    $('sg-ac-intro').textContent=member?'Make Sacred Grace your own.':reset?'Enter a new password of at least 8 characters.':forgot?'Enter your account email to request a recovery link.':'A free account for faith, art and fellowship. Color online without an account. Join free to export your artwork.';
     $('sg-ac-submit').textContent=({login:'Sign In',signup:'Create Free Account',forgot:'Send Reset Link',reset:'Save New Password',profile:''})[next];
     dialog.querySelectorAll('[data-sg-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sgMode===next)));
     $('sg-ac-password').value='';
@@ -2933,6 +2986,18 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
   });
   $('sg-ac-signout').onclick=async()=>{if(busy||!client)return;setBusy(true);try{const {error}=await client.auth.signOut();if(error)throw error;applySession(null);recovery=false;setMode('login');message('You have signed out.');}catch(error){message(error.message,true);}finally{setBusy(false);}};
   window.sgForumAccount = {client:async()=>{await init();return client;},open:openAccount};
+  const exports=[['save-picture-btn','PNG'],['save-page-pdf','PDF']];
+  function updateExportLabels(){for(const [id,format] of exports){const b=$(id);b.textContent=session&&!recovery?'⬇ Save '+format:'🔒 Save '+format;b.title=session&&!recovery?'Download your artwork':'Free account required to download artwork';}}
+  window.addEventListener('sg-account-changed',updateExportLabels);updateExportLabels();
+  window.sgCanExport=async()=>{
+    try{
+      await init();const result=await client.auth.getSession();if(result.error)throw result.error;
+      if(result.data.session&&!recovery)return true;
+      await openAccount();
+      if(!session&&!recovery){setMode('signup');message('Join our free Coloring Club to download your artwork as PNG or PDF. You can keep coloring without an account.');}
+      return false;
+    }catch(error){alert('Could not verify your membership. Please try again.');return false;}
+  };
   // Restore a saved session and process confirmation/recovery links without blocking the coloring app.
   init().catch(error=>{if(dialog.open)message(error.message,true);});
 })();
@@ -2948,5 +3013,9 @@ body #farmsie-menu #sg-community-entry p{font:15px/1.5 system-ui,sans-serif!impo
 </style><script>
 (()=>{const menu=document.getElementById('farmsie-menu');const entry=document.createElement('section');entry.id='sg-community-entry';entry.innerHTML=`<h3>Sacred Grace Community</h3><p>Share faith, art and fellowship. Explore our community or manage your member profile.</p><nav class="sg-page-links" aria-label="Community pages"><a href="community.html">Community &amp; Forum</a><a href="artwork.html">Community Artwork</a><a href="profile.html">My Profile / Join</a><a id="sg-home-admin-link" href="admin.html" hidden>Admin Dashboard</a></nav>`;(document.getElementById('sg-home-collections')||menu.querySelector('h2')).after(entry);let revision=0;async function check(){const n=++revision,a=document.getElementById('sg-home-admin-link');a.hidden=true;try{const c=await window.sgForumAccount.client();const s=await c.auth.getSession();const id=s.data.session?.user?.id;if(!id)return;const r=await c.from('sg_admins').select('user_id').eq('user_id',id).maybeSingle();if(n===revision&&!r.error&&r.data)a.hidden=false;}catch{}}window.addEventListener('sg-account-changed',check);check();})();
 </script>
+<style>
+body #farmsie-tools #sg-fill-settings[hidden]{display:none!important;}
+body #farmsie-tools #sg-fill-settings small{flex-basis:100%;font-size:12px;color:#ddd;}
+</style>
 </body>
 </html>
