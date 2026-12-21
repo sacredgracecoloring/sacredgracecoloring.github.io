@@ -737,8 +737,7 @@ data-color="rgba(93,64,55,255)">
         });
 
         // Export only the current coloring page, not the surrounding app interface.
-        document.getElementById('save-picture-btn').addEventListener('click', async () => {
-            if (!await window.sgCanExport?.()) return;
+        document.getElementById('save-picture-btn').addEventListener('click', () => {
             if (!pageReady || !canvas.width || !canvas.height || !boundaryMask) {
                 alert('The coloring page is still loading. Please try again.');
                 return;
@@ -762,8 +761,7 @@ data-color="rgba(93,64,55,255)">
             }, 'image/png');
         });
 
-        document.getElementById('save-page-pdf').onclick = async () => {
-            if (!await window.sgCanExport?.()) return;
+        document.getElementById('save-page-pdf').onclick = () => {
             if (!pageReady) return alert('Wait for the picture to finish loading.');
             try { FarmsieFiles.download(FarmsieFiles.pdf(canvas), `Sacred-Grace-Page-${currentPage}.pdf`); }
             catch { alert('Could not download. Try opening Sacred Grace Coloring in your browser.'); }
@@ -1386,7 +1384,7 @@ data-color="rgba(93,64,55,255)">
       </div>
       <a class="sg-join-button sg-join-link" data-join-location="gallery" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer">Get Your Free Coloring Pack</a>
       <a class="sg-printables-link" data-umami-event="Explore printable coloring pages" href="https://payhip.com/SacredGraceColoring" target="_blank" rel="noopener noreferrer">Explore Printable Coloring Pages ↗</a>
-      <p class="sg-join-note">Free to join · No account needed to color online</p>
+      <p class="sg-join-note">Free to join · No account needed to color or print</p>
     </section>
     <section id="sg-history-entry" aria-label="Faith History"><h3>Faith History &amp; Saints</h3><p>Discover the people, Scripture and stories behind the artwork.</p><a href="history.html">Explore Faith History →</a></section>
 
@@ -1407,54 +1405,6 @@ data-color="rgba(93,64,55,255)">
 
 </div>
 
-<script id="sg-preview-protection">
-// Preview canvases discourage native image-file sharing. Original files remain public on GitHub Pages.
-(() => {
- const size=400;
- function paint(canvas,img,square){
-  const nw=img.naturalWidth,nh=img.naturalHeight;if(!nw||!nh)return;
-  const scale=Math.min(size/nw,size/nh,1),w=Math.max(1,Math.round(nw*scale)),h=Math.max(1,Math.round(nh*scale));
-  canvas.width=square?size:w;canvas.height=square?size:h;
-  const c=canvas.getContext('2d');if(!c)return;
-  c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);
-  const x=(canvas.width-w)/2,y=(canvas.height-h)/2;c.drawImage(img,x,y,w,h);
-  c.save();c.translate(x+w/2,y+h/2);c.rotate(-Math.PI/12);
-  c.font='600 '+Math.max(9,Math.round(Math.min(w,h)*.067))+'px system-ui, sans-serif';
-  c.textAlign='center';c.textBaseline='middle';c.globalAlpha=.55;c.lineWidth=2.5;c.strokeStyle='#fff';c.fillStyle='#454545';
-  c.strokeText('Sacred Grace Coloring',0,0,w*.94);c.fillText('Sacred Grace Coloring',0,0,w*.94);c.restore();
- }
- function load(canvas,src,square){return new Promise(resolve=>{
-  const img=new Image();img.decoding='async';
-  img.onload=()=>{try{paint(canvas,img,square);resolve(true);}catch{resolve(false);}};
-  img.onerror=()=>resolve(false);img.src=src;
- });}
- const pending=new WeakMap();
- const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-  for(const entry of entries){if(!entry.isIntersecting)continue;const c=entry.target;observer.unobserve(c);const job=pending.get(c);pending.delete(c);if(job&&c.isConnected)load(c,job.src,job.square);}
- },{rootMargin:'160px'}):null;
- if(observer&&typeof MutationObserver==='function')new MutationObserver(records=>{
-  for(const r of records)for(const node of r.removedNodes){if(node.nodeType!==1||node.isConnected)continue;
-   if(node.matches('canvas.sg-art-preview')){observer.unobserve(node);pending.delete(node);}
-   for(const c of node.querySelectorAll('canvas.sg-art-preview'))if(!c.isConnected){observer.unobserve(c);pending.delete(c);}
-  }
- }).observe(document.documentElement,{childList:true,subtree:true});
- function create(src,title,square=true){const canvas=document.createElement('canvas');canvas.className='sg-art-preview';canvas.width=size;canvas.height=size;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title||'Coloring page preview');canvas.draggable=false;
-  if(observer&&square){pending.set(canvas,{src,square});observer.observe(canvas);}else load(canvas,src,square);return canvas;
- }
- window.sgArtPreview={create,load};
- const protectedArea='#canvas-container, .farmsie-picture-card, #sg-season-art, .sg-saved-preview canvas';
- for(const event of ['contextmenu','dragstart'])document.addEventListener(event,e=>{if(e.target instanceof Element&&e.target.closest(protectedArea))e.preventDefault();},true);
-})();
-</script>
-<style id="sg-art-protection-style">
-#canvas-container,#coloring-canvas,.farmsie-picture-card,.sg-art-preview,#sg-season-art,.sg-saved-preview canvas{-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-user-select:none;user-select:none;}
-body #farmsie-menu .farmsie-picture-card canvas.sg-art-preview{display:block;width:100%;height:auto;aspect-ratio:1;background:white;margin:0;border-radius:0;pointer-events:none;}
-#sg-season-art canvas.sg-art-preview{display:block;width:auto;max-width:100%;height:auto;max-height:300px;object-fit:contain;pointer-events:none;}
-body #farmsie-menu .sg-saved-preview canvas:focus-visible{outline:3px solid #b18547;outline-offset:-3px;}
-</style>
-<script>
-(() => {const img=document.querySelector('#sg-season-art img');if(img){const preview=window.sgArtPreview.create(img.src,img.alt,false);preview.width=img.width;preview.height=img.height;img.replaceWith(preview);}})();
-</script>
 <script>
 (function() {
 
@@ -1469,7 +1419,10 @@ body #farmsie-menu .sg-saved-preview canvas:focus-visible{outline:3px solid #b18
         card.type = 'button';
         card.className = 'farmsie-picture-card';
 
-        const picture = window.sgArtPreview.create(pageImages[number], pageDetails[number].name);
+        const picture = document.createElement('img');
+
+        picture.src = pageImages[number];
+        picture.alt = pageDetails[number].name;
 
         const title = document.createElement('span');
         title.textContent = pageDetails[number].name;
@@ -1589,7 +1542,11 @@ body #farmsie-menu .sg-saved-preview canvas:focus-visible{outline:3px solid #b18
         card.className = 'farmsie-picture-card';
 
         if (image) {
-            const picture = window.sgArtPreview.create(image, title);
+            const picture = document.createElement('img');
+            picture.loading = 'lazy';
+            picture.decoding = 'async';
+            picture.src = image;
+            picture.alt = title;
             card.appendChild(picture);
         }
 
@@ -1761,8 +1718,9 @@ function showCategories() {
     preview.setAttribute('aria-label', 'Your coloring progress');
 
     preview.innerHTML = `
-        <canvas class="sg-art-preview" aria-label="Your saved coloring"
-             hidden style="display:none; width:100%; height:auto;"></canvas>
+        <img alt="Your saved coloring"
+             hidden
+             style="display:none; width:100%; height:auto;">
         <p class="preview-message" role="status">
             Loading your saved coloring…
         </p>
@@ -1824,7 +1782,7 @@ categoryRow.style.cssText = `
     // Read existing saved artwork without changing it.
     (async () => {
         const message = preview.querySelector('.preview-message');
-        const image = preview.querySelector('canvas');
+        const image = preview.querySelector('img');
 
         try {
             await saveQueue;
@@ -1857,10 +1815,10 @@ categoryRow.style.cssText = `
                 if (!preview.isConnected) return;
 
                 const url = URL.createObjectURL(saved.png);
-                const loaded = await window.sgArtPreview.load(image,url,false);
-                URL.revokeObjectURL(url);
-                if (!preview.isConnected) return;
-                if (!loaded) continue;
+                image.onload = image.onerror = () => {
+                    URL.revokeObjectURL(url);
+                };
+                image.src = url;
                 image.hidden = false;
                 image.style.display = 'block';
                 preview.classList.add('has-saved-art');
@@ -2625,7 +2583,7 @@ body #farmsie-tools #palette-container .color-btn {min-height:32px;width:32px;he
   b.onclick=()=>window.farmsieSetZoom(percent);more.content.querySelector('#farmsie-extra-controls').append(b);
  }
  more.content.querySelector('#farmsie-export-controls').append(...document.querySelector('body > footer').children);
- const share=document.createElement('button');share.type='button';share.id='sg-share-page-link';share.textContent='🔗 Share Page';share.title='Share a link to this coloring page, not the image file';
+ const share=document.createElement('button');share.type='button';share.id='sg-share-page-link';share.textContent='🔗 Share Page';share.title='Share a link to this coloring page';
  const status=document.createElement('p');status.id='sg-share-status';status.setAttribute('role','status');status.hidden=true;
  share.onclick=async()=>{
   const url=new URL(window.location.pathname,window.location.origin);url.searchParams.set('page',String(currentPage));
@@ -2851,7 +2809,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
   <div class="sg-ac-inner">
     <div class="sg-ac-top"><span class="sg-ac-brand">✝ Sacred Grace Coloring Club</span><button type="button" id="sg-ac-close" aria-label="Close member window">✕</button></div>
     <h2 id="sg-ac-title">Welcome back</h2>
-    <p id="sg-ac-intro">A free account for faith, art and fellowship. Color online without an account. Join free to export your artwork.</p>
+    <p id="sg-ac-intro">A free account for faith, art and fellowship. No account is needed to color or print.</p>
     <div class="sg-ac-switch" id="sg-ac-tabs"><button type="button" data-sg-mode="login" aria-pressed="true">Sign In</button><button type="button" data-sg-mode="signup" aria-pressed="false">Join Club</button></div>
     <form id="sg-ac-form">
       <div id="sg-ac-name-wrap" hidden><label for="sg-ac-name">Public display name</label><input id="sg-ac-name" autocomplete="nickname" maxlength="60" placeholder="Choose a nickname"><small>Visible to other visitors. Do not enter private information.</small></div>
@@ -2919,7 +2877,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
     $('sg-ac-password').autocomplete=signup||reset?'new-password':'current-password';
     $('sg-ac-forgot').hidden=next!=='login'; $('sg-ac-back').hidden=!forgot;
     $('sg-ac-title').textContent=({login:'Welcome back',signup:'Join the Coloring Club',forgot:'Reset your password',reset:'Choose a new password',profile:'Your member profile'})[next];
-    $('sg-ac-intro').textContent=member?'Make Sacred Grace your own.':reset?'Enter a new password of at least 8 characters.':forgot?'Enter your account email to request a recovery link.':'A free account for faith, art and fellowship. Color online without an account. Join free to export your artwork.';
+    $('sg-ac-intro').textContent=member?'Make Sacred Grace your own.':reset?'Enter a new password of at least 8 characters.':forgot?'Enter your account email to request a recovery link.':'A free account for faith, art and fellowship. No account is needed to color or print.';
     $('sg-ac-submit').textContent=({login:'Sign In',signup:'Create Free Account',forgot:'Send Reset Link',reset:'Save New Password',profile:''})[next];
     dialog.querySelectorAll('[data-sg-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sgMode===next)));
     $('sg-ac-password').value='';
@@ -3035,18 +2993,6 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
   });
   $('sg-ac-signout').onclick=async()=>{if(busy||!client)return;setBusy(true);try{const {error}=await client.auth.signOut();if(error)throw error;applySession(null);recovery=false;setMode('login');message('You have signed out.');}catch(error){message(error.message,true);}finally{setBusy(false);}};
   window.sgForumAccount = {client:async()=>{await init();return client;},open:openAccount};
-  const exports=[['save-picture-btn','PNG'],['save-page-pdf','PDF']];
-  function updateExportLabels(){for(const [id,format] of exports){const b=$(id);b.textContent=session&&!recovery?'⬇ Save '+format:'🔒 Save '+format;b.title=session&&!recovery?'Download your artwork':'Free account required to download artwork';}}
-  window.addEventListener('sg-account-changed',updateExportLabels);updateExportLabels();
-  window.sgCanExport=async()=>{
-    try{
-      await init();const result=await client.auth.getSession();if(result.error)throw result.error;
-      if(result.data.session&&!recovery)return true;
-      await openAccount();
-      if(!session&&!recovery){setMode('signup');message('Join our free Coloring Club to download your artwork as PNG or PDF. You can keep coloring without an account.');}
-      return false;
-    }catch(error){alert('Could not verify your membership. Please try again.');return false;}
-  };
   // Restore a saved session and process confirmation/recovery links without blocking the coloring app.
   init().catch(error=>{if(dialog.open)message(error.message,true);});
 })();
