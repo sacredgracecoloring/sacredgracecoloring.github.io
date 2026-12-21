@@ -1317,10 +1317,11 @@ data-color="rgba(93,64,55,255)">
       <h3>Get Our Free 7-Page Advent &amp; Christmas Prayer Coloring Pack</h3>
       <p class="sg-join-description">Enter your email to get 7 printable sacred coloring pages + weekly Sunday Gospel reflections delivered straight to your inbox—free for home, parish bulletins, and Sunday school.</p>
       <div class="sg-personal-welcome">
-        <h4>A Little Welcome from Me</h4>
-        <p>I created Sacred Grace for busy minds, families, catechists, and anyone who needs a quiet five-minute pause with God. Our free coloring pages are here to help you pray, reflect, and share your faith at home, in your parish, or in the classroom.</p>
+        <h4>Welcome to Sacred Grace</h4>
+        <p>Sacred Grace was created for busy minds, families, catechists, and anyone who needs a quiet moment with God. Our free coloring pages are here to help you pray, reflect, and share your faith at home, in your parish, or in the classroom.</p>
+        <a class="sg-about-link" href="about.html" data-umami-event="About Us clicked">About Us</a>
       </div>
-      <a class="sg-join-button sg-join-link" data-join-location="gallery" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer">Get My Free Coloring Pack</a>
+      <a class="sg-join-button sg-join-link" data-join-location="gallery" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer">Get Your Free Coloring Pack</a>
       <a class="sg-printables-link" data-umami-event="Explore printable coloring pages" href="https://payhip.com/SacredGraceColoring" target="_blank" rel="noopener noreferrer">Explore Printable Coloring Pages ↗</a>
       <p class="sg-join-note">Free to join · No account needed to color or print</p>
     </section>
@@ -1602,9 +1603,9 @@ function showCategories() {
     if (joinPanel) {
         const holidayOffer = isAdvent || isChristmas;
         joinPanel.querySelector('.sg-join-eyebrow').textContent = holidayOffer ? "✝ YOUR FREE ADVENT & CHRISTMAS GIFT" : "✝ YOU'RE INVITED";
-        joinPanel.querySelector('h3').textContent = holidayOffer ? 'Get Our Free 7-Page Advent & Christmas Prayer Coloring Pack' : 'Join My Coloring Club';
+        joinPanel.querySelector('h3').textContent = holidayOffer ? 'Get Our Free 7-Page Advent & Christmas Prayer Coloring Pack' : 'Join Our Coloring Club';
         joinPanel.querySelector('.sg-join-description').textContent = holidayOffer ? 'Enter your email to get 7 printable sacred coloring pages + weekly Sunday Gospel reflections delivered straight to your inbox—free for home, parish bulletins, and Sunday school.' : 'Enjoy Bible coloring pages, Scripture reflections, and peaceful inspiration delivered by email.';
-        joinPanel.querySelector('.sg-join-button').textContent = holidayOffer ? 'Get My Free Coloring Pack' : '♡ Join My Coloring Club';
+        joinPanel.querySelector('.sg-join-button').textContent = holidayOffer ? 'Get Your Free Coloring Pack' : '♡ Join Our Coloring Club';
     }
     document.getElementById('sg-start-coloring').onclick = () => {
         search.value = ''; updateSearch();
@@ -2631,6 +2632,12 @@ body #farmsie-menu .sg-personal-welcome p {
   margin:0;color:#5d5151!important;font:400 14px/1.6 system-ui,sans-serif!important;
   text-shadow:none!important;-webkit-text-stroke:0!important;
 }
+body #farmsie-menu .sg-personal-welcome .sg-about-link {
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+  margin:8px auto 0;padding:0 14px;color:#1e3a5f!important;
+  font:700 15px/1.4 system-ui,sans-serif;text-underline-offset:3px;
+}
+body #farmsie-menu .sg-about-link:focus-visible {outline:3px solid #b18547;outline-offset:3px;border-radius:5px;}
 body #farmsie-menu .sg-join-button {
   display:inline-flex;align-items:center;justify-content:center;min-height:46px;
   box-sizing:border-box;padding:12px 22px;border-radius:12px;background:#1e3a5f;color:#fff!important;
