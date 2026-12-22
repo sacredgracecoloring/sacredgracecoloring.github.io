@@ -613,6 +613,134 @@ data-color="rgba(93,64,55,255)">
             }
         }
         document.querySelector('script[src*="cloud.umami.is/script.js"]')?.addEventListener('load', flushPictureAnalytics);
+        function trackBehavior(name, data) {
+            // Use the existing Umami instance and queue; no additional tracker.
+            // Limit the queue when analytics is blocked or offline.
+            if (pictureAnalyticsQueue.length >= 100) pictureAnalyticsQueue.shift();
+            pictureAnalyticsQueue.push({name, data});
+            flushPictureAnalytics();
+        }
+        // Editor analytics: only an actually visible editor counts as an open.
+        // Paint time is an estimate from committed pigment-changing gestures.
+        // No account details, search terms, coordinates, or artwork pixels are sent.
+        const sgBehavior = (() => {
+            let loaded = null, visit = null, coverageTimer = null;
+            const gapLimit = 10000, strokeLimit = 30000, reportInterval = 15000;
+            const now = () => performance.now();
+            const emit = (name, data) => { try { trackBehavior(name, data); } catch (_) {} };
+            const editorVisible = () => document.getElementById('farmsie-menu')?.hidden === true;
+            const payload = v => ({picture_id:v.id, picture_name:v.name, source:v.source});
+            function openIfVisible() {
+                if (!loaded || !pageReady || !editorVisible() || document.hidden || visit) return;
+                visit = {...loaded, started:false, total:0, reported:0, lastEnd:null,
+                    coverage:null, coveragePending:false, milestone:false};
+                emit('Coloring page opened', payload(visit));
+            }
+            function reportTime(v, reason) {
+                if (!v || !v.started) return;
+                const seconds = Math.floor((v.total-v.reported)/1000);
+                if (seconds < 1) return;
+                v.reported += seconds*1000;
+                emit('Coloring active time', {...payload(v), active_seconds:seconds, reason});
+            }
+            // Estimate the fraction of originally light artwork that is visibly changed.
+            // A small local thumbnail keeps analysis inexpensive; pixels never leave the browser.
+            function measureCoverage() {
+                try {
+                    if (!pageReady || !canvas.width || !canvas.height || !baseImage.naturalWidth) return null;
+                    const sample = document.createElement('canvas');
+                    sample.width = 64; sample.height = 64;
+                    const c = sample.getContext('2d', {willReadFrequently:true});
+                    c.fillStyle = '#fff'; c.fillRect(0,0,64,64);
+                    c.drawImage(baseImage,0,0,64,64);
+                    const original = c.getImageData(0,0,64,64).data;
+                    c.fillRect(0,0,64,64); c.drawImage(canvas,0,0,64,64);
+                    const painted = c.getImageData(0,0,64,64).data;
+                    let eligible=0, changed=0;
+                    for (let i=0;i<original.length;i+=4) {
+                        if (Math.min(original[i],original[i+1],original[i+2])<180) continue;
+                        eligible++;
+                        if (Math.max(Math.abs(original[i]-painted[i]),Math.abs(original[i+1]-painted[i+1]),Math.abs(original[i+2]-painted[i+2]))>=18) changed++;
+                    }
+                    return eligible ? Math.round(100*changed/eligible) : null;
+                } catch (_) { return null; }
+            }
+            function checkCoverage(v) {
+                if (!v || visit!==v || !v.coveragePending) return;
+                v.coveragePending=false;
+                v.coverage=measureCoverage();
+                if (v.started && !v.milestone && v.coverage!==null && v.coverage>=80) {
+                    v.milestone=true;
+                    emit('Coloring coverage 80% (estimate)', {...payload(v), estimated_colored_percent:v.coverage});
+                }
+            }
+            function stopCoverageTimer() {
+                if (coverageTimer!==null) clearTimeout(coverageTimer);
+                coverageTimer=null;
+            }
+            function flush(reason, close=false) {
+                if (!visit) return;
+                stopCoverageTimer();
+                checkCoverage(visit);
+                reportTime(visit, reason);
+                visit.lastEnd=null;
+                if (close) visit=null;
+            }
+            function syncVisibility() {
+                if (!editorVisible()) { flush('editor_closed',true); return; }
+                if (document.hidden) { flush('tab_hidden'); return; }
+                openIfVisible();
+            }
+            function pageLoaded(id, source) {
+                loaded={id,name:pageDetails[id].name,source};
+                openIfVisible();
+            }
+            function beforePageChange() {
+                flush('picture_changed',true);
+                loaded=null;
+            }
+            function painted(gesture) {
+                if (!pageReady || !editorVisible() || document.hidden) return;
+                openIfVisible();
+                if (!visit) return;
+                const v=visit, end=now();
+                const start=Math.min(end,Number.isFinite(gesture.analyticsStart)?gesture.analyticsStart:end);
+                if (!v.started) {
+                    v.started=true;
+                    emit('Coloring picture started', {...payload(v),tool:gesture.tool});
+                }
+                if (v.lastEnd!==null) v.total+=Math.min(gapLimit,Math.max(0,start-v.lastEnd));
+                v.total+=Math.min(strokeLimit,Math.max(0,end-start));
+                v.lastEnd=end;
+                if (v.total-v.reported>=reportInterval) reportTime(v,'activity_checkpoint');
+                v.coveragePending=true;
+                if (coverageTimer===null && !v.milestone) {
+                    coverageTimer=setTimeout(()=>{coverageTimer=null;checkCoverage(v);},5000);
+                }
+            }
+            function exportSnapshot(id, format) {
+                const v=visit && visit.id===id ? visit : null;
+                const estimated=measureCoverage();
+                return {picture_id:id,picture_name:pageDetails[id]?.name||'Unknown',format,
+                    colored_this_visit:!!v?.started,
+                    ...(estimated===null?{}:{estimated_colored_percent:estimated})};
+            }
+            function exported(data) {
+                emit(data.format==='png'?'Coloring PNG download initiated':'Coloring PDF download initiated',data);
+                if (data.estimated_colored_percent>0) emit('Colored artwork export initiated',data);
+            }
+            function init() {
+                const menu=document.getElementById('farmsie-menu');
+                if (menu) new MutationObserver(syncVisibility).observe(menu,{attributes:true,attributeFilter:['hidden']});
+                document.addEventListener('visibilitychange',syncVisibility);
+                window.addEventListener('blur',()=>flush('window_blurred'));
+                window.addEventListener('pagehide',()=>flush('page_hidden'));
+                window.addEventListener('pageshow',syncVisibility);
+                syncVisibility();
+            }
+            document.addEventListener('DOMContentLoaded',init,{once:true});
+            return {pageLoaded,beforePageChange,painted,exportSnapshot,exported};
+        })();
         function trackPictureLoad(num, source) {
             const suffix = source === 'automatic' ? 'automatically loaded' :
                 source === 'direct_link' ? 'opened by link' :
@@ -625,6 +753,7 @@ data-color="rgba(93,64,55,255)">
         }
 
         function loadBookPage(num, source) {
+            sgBehavior.beforePageChange();
             window.farmsieBeforePageChange?.();
             currentPage = num;
             const generation = ++pageLoadGeneration;
@@ -645,6 +774,7 @@ data-color="rgba(93,64,55,255)">
     pageReady = true;
 
     trackPictureLoad(num, source);
+    sgBehavior.pageLoaded(num, source);
                 }
             };
             baseImage.onerror = () => {
@@ -743,6 +873,8 @@ data-color="rgba(93,64,55,255)">
                 return;
             }
 
+            const exportPage = currentPage;
+            const analytics = sgBehavior.exportSnapshot(exportPage, 'png');
             canvas.toBlob((blob) => {
                 if (!blob) {
                     alert('Could not create the picture. Please try again.');
@@ -752,10 +884,11 @@ data-color="rgba(93,64,55,255)">
                 const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = url;
-                link.download = `Sacred-Grace-Page-${currentPage}.png`;
+                link.download = `Sacred-Grace-Page-${exportPage}.png`;
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
+                sgBehavior.exported(analytics);
                 // Keep the blob alive long enough for mobile browsers to begin downloading.
                 setTimeout(() => URL.revokeObjectURL(url), 60000);
             }, 'image/png');
@@ -763,7 +896,11 @@ data-color="rgba(93,64,55,255)">
 
         document.getElementById('save-page-pdf').onclick = () => {
             if (!pageReady) return alert('Wait for the picture to finish loading.');
-            try { FarmsieFiles.download(FarmsieFiles.pdf(canvas), `Sacred-Grace-Page-${currentPage}.pdf`); }
+            try {
+                const analytics = sgBehavior.exportSnapshot(currentPage, 'pdf');
+                FarmsieFiles.download(FarmsieFiles.pdf(canvas), `Sacred-Grace-Page-${currentPage}.pdf`);
+                sgBehavior.exported(analytics);
+            }
             catch { alert('Could not download. Try opening Sacred Grace Coloring in your browser.'); }
         };
 
@@ -1028,6 +1165,7 @@ data-color="rgba(93,64,55,255)">
   }
   function trackCompletedColoring(completed){
     if(!completed?.inkChanged || !['brush','pencil','crayon','highlighter','airbrush','bucket'].includes(completed.tool))return;
+    sgBehavior.painted(completed);
     coloringPending=true;sendColoringStarted();
   }
   document.querySelector('script[src*="cloud.umami.is/script.js"]')?.addEventListener('load',sendColoringStarted);
@@ -1177,7 +1315,7 @@ data-color="rgba(93,64,55,255)">
     if (touches.size >= 2) { enterPinch(); return; }
     // After a pinch, ignore the remaining finger until all fingers lift.
     if (pinch) return;
-    gesture = {p: point(e), local: local(e), changed: false,
+    gesture = {p: point(e), local: local(e), changed: false, analyticsStart:performance.now(),
       tool: valid(point(e)) ? mode : 'move'};
     if(gesture.tool==='transform'){
       if(floating)gesture.floatStart={x:floating.x,y:floating.y};
@@ -1383,7 +1521,7 @@ data-color="rgba(93,64,55,255)">
         <a class="sg-about-link" href="about.html" data-umami-event="About Us clicked">About Us</a>
       </div>
       <a class="sg-join-button sg-join-link" data-join-location="gallery" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer">Get Your Free Coloring Pack</a>
-      <a class="sg-printables-link" data-umami-event="Explore printable coloring pages" href="https://payhip.com/SacredGraceColoring" target="_blank" rel="noopener noreferrer">Explore Printable Coloring Pages ↗</a>
+      <a class="sg-printables-link" data-umami-event="Explore printable coloring pages" data-umami-event-destination="Payhip" href="https://payhip.com/SacredGraceColoring" target="_blank" rel="noopener noreferrer">Explore Printable Coloring Pages ↗</a>
       <p class="sg-join-note">Free to join · No account needed to color or print</p>
     </section>
     <section id="sg-history-entry" aria-label="Faith History"><h3>Faith History &amp; Saints</h3><p>Discover the people, Scripture and stories behind the artwork.</p><a href="history.html">Explore Faith History →</a></section>
