@@ -337,7 +337,7 @@ body #canvas-container {bottom:260px;}
         <button class="nav-btn" onclick="changePage(-1)">◀ Prev</button>
         <h1 id="page-title">Mary at the Foot of the Cross • 1/40</h1>
         <a class="sg-join-header sg-join-link" data-join-location="header" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer" aria-label="Join Sacred Grace Bible Coloring Club (opens in new tab)">♡ Join</a>
-        <a id="sg-support-header" href="https://paypal.me/SColoring" target="_blank" rel="noopener noreferrer" aria-label="Support Sacred Grace with PayPal (opens in a new tab)" title="Support Sacred Grace" data-umami-event="PayPal support clicked" data-umami-event-placement="editor-header" data-umami-event-amount="custom">♡</a>
+        <a id="sg-support-header" href="https://www.paypal.com/ncp/payment/W28CSPE8RSUQA" target="_blank" rel="noopener noreferrer" aria-label="Support Sacred Grace with PayPal (opens in a new tab)" title="Support Sacred Grace" data-umami-event="PayPal support clicked" data-umami-event-placement="editor-header" data-umami-event-amount="custom">♡</a>
         <button class="nav-btn" onclick="changePage(1)">Next ▶</button>
     </header>
 
@@ -1533,12 +1533,8 @@ data-color="rgba(93,64,55,255)">
       <p>Sacred Grace was created for those moments. Because coloring can be more than art — it can be an act of prayer.</p>
       <hr class="sg-support-divider">
       <p>If Sacred Grace has made a difference in your life, help us offer that same moment of peace to someone else.</p>
-      <a class="sg-support-primary" href="https://paypal.me/SColoring" target="_blank" rel="noopener noreferrer" data-umami-event="PayPal support clicked" data-umami-event-placement="gallery" data-umami-event-amount="custom">♡ Support Our Mission</a>
-      <div class="sg-support-amounts" role="group" aria-label="Suggested one-time contributions in US dollars">
-        <a href="https://paypal.me/SColoring/3USD" target="_blank" rel="noopener noreferrer" aria-label="Support Sacred Grace with 3 US dollars" data-umami-event="PayPal support clicked" data-umami-event-placement="gallery" data-umami-event-amount="3">$3</a>
-        <a href="https://paypal.me/SColoring/5USD" target="_blank" rel="noopener noreferrer" aria-label="Support Sacred Grace with 5 US dollars" data-umami-event="PayPal support clicked" data-umami-event-placement="gallery" data-umami-event-amount="5">$5</a>
-        <a href="https://paypal.me/SColoring/10USD" target="_blank" rel="noopener noreferrer" aria-label="Support Sacred Grace with 10 US dollars" data-umami-event="PayPal support clicked" data-umami-event-placement="gallery" data-umami-event-amount="10">$10</a>
-      </div>
+      <a class="sg-support-primary" href="https://www.paypal.com/ncp/payment/W28CSPE8RSUQA" target="_blank" rel="noopener noreferrer" data-umami-event="PayPal support clicked" data-umami-event-placement="gallery" data-umami-event-amount="custom">♡ Support Our Mission</a>
+      <p class="sg-support-suggestions">Suggested contributions: $3, $5, or $10. Choose your own amount at checkout.</p>
       <p class="sg-support-note">Always free to color and download. Always optional to support. · One-time contributions via PayPal.</p>
     </section>
     <section id="sg-history-entry" aria-label="Faith History"><h3>Faith History &amp; Saints</h3><p>Discover the people, Scripture and stories behind the artwork.</p><a href="history.html">Explore Faith History →</a></section>
@@ -2747,7 +2743,7 @@ body #farmsie-tools #palette-container .color-btn {min-height:32px;width:32px;he
   try{await navigator.clipboard.writeText(url.href);status.textContent='Coloring page link copied!';status.hidden=false;}catch{window.prompt('Copy this coloring page link:',url.href);}
  };
  more.content.querySelector('#farmsie-export-controls').append(share,status);
- const support=document.createElement('a');support.id='sg-editor-support';support.href='https://paypal.me/SColoring';support.target='_blank';support.rel='noopener noreferrer';support.textContent='♡ Support Sacred Grace';support.dataset.umamiEvent='PayPal support clicked';support.dataset.umamiEventPlacement='editor-more';support.dataset.umamiEventAmount='custom';
+ const support=document.createElement('a');support.id='sg-editor-support';support.href='https://www.paypal.com/ncp/payment/W28CSPE8RSUQA';support.target='_blank';support.rel='noopener noreferrer';support.textContent='♡ Support Sacred Grace';support.dataset.umamiEvent='PayPal support clicked';support.dataset.umamiEventPlacement='editor-more';support.dataset.umamiEventAmount='custom';
  more.content.querySelector('#farmsie-export-controls').append(support);
 
  tools.replaceChildren(draw.d,erase,move,undo,more.d);
@@ -3179,8 +3175,7 @@ body #farmsie-menu #sg-support-panel p {max-width:490px;margin:0 auto 14px;color
 #sg-support-panel .sg-support-divider {border:0;border-top:1px solid #d8c8a8;max-width:360px;margin:16px auto;}
 #sg-support-panel a, #sg-editor-support {box-sizing:border-box;text-decoration:none;font:700 15px/1.3 system-ui,sans-serif;text-shadow:none;-webkit-text-stroke:0;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;padding:10px 12px;}
 #sg-support-panel .sg-support-primary {background:#6b2d38;color:#fff!important;max-width:360px;margin:0 auto 9px;}
-#sg-support-panel .sg-support-amounts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:360px;margin:0 auto;}
-#sg-support-panel .sg-support-amounts a {background:#fff;color:#6b2d38!important;border:1px solid #d8c8a8;}
+body #farmsie-menu #sg-support-panel .sg-support-suggestions {margin:0 auto 9px;font-size:13px!important;}
 body #farmsie-menu #sg-support-panel .sg-support-note {margin:12px auto 0;font-size:12px!important;color:#6b6058!important;}
 #sg-editor-support {background:#6b2d38;color:#fff!important;border:1px solid #dec18c;margin:8px 0;}
 #sg-support-header:focus-visible,#sg-support-panel a:focus-visible,#sg-editor-support:focus-visible {outline:3px solid #b18547;outline-offset:3px;}
