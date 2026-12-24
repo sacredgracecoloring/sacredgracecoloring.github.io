@@ -3320,34 +3320,43 @@ body #farmsie-menu #sg-rescue-status[data-kind=success]{color:#29613e!important;
     updateButton(); retry.hidden = false;
     if (!busy) message(text, 'error');
   }
+  // Use Cloudflare's explicit API-ready callback, not the script download event.
+  let apiLoadId = 0;
   function loadApi() {
     if (apiPromise) return apiPromise;
     apiPromise = new Promise((resolve, reject) => {
-      let script = null, finished = false;
-      const timer = setTimeout(() => fail(), 20000);
-      function fail() {
-        if (finished) return;
-        finished = true; clearTimeout(timer);
-        if (script) script.remove();
-        reject(new Error('Verification script timed out.'));
+      const callbackName = 'sgRescueTurnstileReady' + (++apiLoadId);
+      const script = document.createElement('script');
+      let finished = false;
+      const timer = setTimeout(() => fail('TS-LOAD-TIMEOUT'), 30000);
+      function cleanup() {
+        clearTimeout(timer);
+        // A late response must not initialize an obsolete verification attempt.
+        window[callbackName] = () => {};
+        script.onerror = null;
       }
-      function ready() {
+      function fail(code) {
         if (finished) return;
-        if (!window.turnstile || typeof window.turnstile.ready !== 'function') { fail(); return; }
-        try {
-          window.turnstile.ready(() => {
-            if (finished) return;
-            finished = true; clearTimeout(timer); resolve(window.turnstile);
-          });
-        } catch { fail(); }
+        finished = true;
+        cleanup();
+        script.remove();
+        reject(new Error(code));
       }
-      if (window.turnstile) { ready(); return; }
-      script = document.createElement('script');
-      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      window[callbackName] = () => {
+        if (finished) return;
+        if (!window.turnstile || typeof window.turnstile.render !== 'function') {
+          fail('TS-API-NOT-READY');
+          return;
+        }
+        finished = true;
+        cleanup();
+        resolve(window.turnstile);
+      };
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=' + callbackName;
       script.async = true;
-      script.onload = ready;
-      script.onerror = fail;
-      document.head.appendChild(script);
+      script.onerror = () => fail('TS-SCRIPT-BLOCKED');
+      try { document.head.appendChild(script); }
+      catch { fail('TS-SCRIPT-BLOCKED'); }
     }).catch(error => { apiPromise = null; throw error; });
     return apiPromise;
   }
@@ -3360,6 +3369,10 @@ body #farmsie-menu #sg-rescue-status[data-kind=success]{color:#29613e!important;
   }
   async function loadWidget() {
     if (loading || token || busy || !details.open) return;
+    if (!['http:', 'https:'].includes(location.protocol)) {
+      unavailable('Security verification must be tested on the published website, not a downloaded HTML file. (TS-LOCAL-FILE)');
+      return;
+    }
     const current = ++attempt;
     loading = true; retry.hidden = true; updateButton();
     message('Loading security verification…');
@@ -3393,11 +3406,24 @@ body #farmsie-menu #sg-rescue-status[data-kind=success]{color:#29613e!important;
           let text = 'Security verification failed. Please retry or try another browser.';
           if (safeCode === '110200') text = 'This website hostname is not authorized in Cloudflare.';
           if (['110100','110110','400020'].includes(safeCode)) text = 'Cloudflare could not recognize the site key. Please contact Sacred Grace.';
+          if (safeCode === '200500') text = 'Cloudflare verification could not load its security frame. Check your connection or content blocker.';
           unavailable(text + (safeCode ? ' (Code ' + safeCode + ')' : ''));
         }
       });
-    } catch {
-      if (current === attempt) unavailable('Could not load Cloudflare verification. Please retry or check your network.');
+    } catch (error) {
+      if (current !== attempt) return;
+      const code = error?.message;
+      console.warn('[Sacred Grace] Turnstile verification failed:', error);
+      if (code === 'TS-SCRIPT-BLOCKED') {
+        unavailable('Cloudflare could not download its security script. Check your connection or try Chrome without a content blocker. (TS-SCRIPT-BLOCKED)');
+      } else if (code === 'TS-LOAD-TIMEOUT') {
+        unavailable('Cloudflare did not finish loading. Tap Retry or try another network. (TS-LOAD-TIMEOUT)');
+      } else if (code === 'TS-API-NOT-READY') {
+        unavailable('Cloudflare loaded but its verification API was not ready. Tap Retry. (TS-API-NOT-READY)');
+      } else {
+        const cloudflareCode = String(code || '').match(/\b[1-9]\d{5}\b/)?.[0];
+        unavailable('Cloudflare could not initialize the security widget. Tap Retry. (TS-RENDER' + (cloudflareCode ? ': ' + cloudflareCode : '') + ')');
+      }
     }
   }
   function resetWidget() {
