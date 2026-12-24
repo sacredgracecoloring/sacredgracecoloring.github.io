@@ -1584,6 +1584,42 @@ data-color="rgba(93,64,55,255)">
       <p class="sg-support-suggestions">Suggested contributions: $3, $5, or $10. Choose your own amount at checkout.</p>
       <p class="sg-support-note">Always free to color and download. Always optional to support. · One-time contributions via PayPal.</p>
     </section>
+    <!-- Line Art Rescue: private, manually reviewed artwork cleanup requests. -->
+    <section id="sg-line-art-rescue" aria-labelledby="sg-rescue-title">
+      <p class="sg-rescue-kicker">A FREE SERVICE FROM SACRED GRACE</p>
+      <h3 id="sg-rescue-title">Line Art Rescue</h3>
+      <p class="sg-rescue-intro">Give your artwork a second chance. Too much shading, heavy texture or rough lines? Let us help make your drawing easier to color.</p>
+      <details id="sg-rescue-details">
+        <summary>Request a Free Cleanup</summary>
+        <form id="sg-rescue-form" method="post" enctype="multipart/form-data" action="https://avblqctnqrmxuqmingec.supabase.co/functions/v1/rapid-processor">
+          <p class="sg-rescue-note">One free request per email address. No membership needed. Requests are reviewed manually; completion is not guaranteed.</p>
+          <label for="sg-rescue-name">Your name (optional)</label>
+          <input id="sg-rescue-name" name="name" type="text" autocomplete="given-name" maxlength="100" placeholder="Your name">
+          <label for="sg-rescue-email">Email address <span aria-hidden="true">*</span></label>
+          <input id="sg-rescue-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com">
+          <label for="sg-rescue-type">What needs fixing? <span aria-hidden="true">*</span></label>
+          <select id="sg-rescue-type" name="cleanup_type" required>
+            <option value="" selected disabled>Choose a cleanup type</option>
+            <option value="shading">Excessive shading</option>
+            <option value="texture">Heavy texture</option>
+            <option value="rough_lines">Rough lines</option>
+            <option value="other">Other</option>
+          </select>
+          <label for="sg-rescue-description">Tell us what to keep or change (optional)</label>
+          <textarea id="sg-rescue-description" name="description" rows="4" maxlength="2000" placeholder="For example: Keep the original drawing but soften the shading."></textarea>
+          <label for="sg-rescue-image">Upload your artwork <span aria-hidden="true">*</span></label>
+          <input id="sg-rescue-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="sg-rescue-file-note" required>
+          <p id="sg-rescue-file-note" class="sg-rescue-note">PNG, JPG or WebP, up to 5 MB. Please don't upload sensitive personal information.</p>
+          <label class="sg-rescue-consent"><input type="checkbox" name="ownership_confirmed" value="true" required><span>I own this artwork or have permission to modify it.</span></label>
+          <p class="sg-rescue-note">Your drawing, email and request details are submitted privately for review and to return your artwork. They are not published in the gallery or used to subscribe you to our newsletter. Cloudflare Turnstile helps prevent spam.</p>
+          <div id="sg-rescue-captcha" aria-label="Security verification"></div>
+          <button type="button" id="sg-rescue-retry" hidden>Retry security verification</button>
+          <button type="submit" id="sg-rescue-submit" disabled>Submit Free Cleanup Request</button>
+          <p id="sg-rescue-status" role="status" aria-live="polite" tabindex="-1"></p>
+          <noscript><p>JavaScript is required to submit an artwork request.</p></noscript>
+        </form>
+      </details>
+    </section>
     <section id="sg-history-entry" aria-label="Faith History"><h3>Faith History &amp; Saints</h3><p>Discover the people, Scripture and stories behind the artwork.</p><a href="history.html">Explore Faith History →</a></section>
 
     <div style="max-width:600px;margin:16px auto;text-align:left;">
@@ -3229,5 +3265,144 @@ body #farmsie-menu #sg-support-panel .sg-support-note {margin:12px auto 0;font-s
 #sg-support-header:focus-visible,#sg-support-panel a:focus-visible,#sg-editor-support:focus-visible {outline:3px solid #b18547;outline-offset:3px;}
 @media(max-width:380px){body header #sg-support-header{flex-basis:32px;}}
 </style>
+<style id="sg-rescue-style">
+body #farmsie-menu #sg-line-art-rescue{width:100%;max-width:700px;margin:16px auto 22px;padding:22px 18px;box-sizing:border-box;border:1px solid #d8c8a8;border-radius:18px;background:#fffdf8;box-shadow:0 6px 18px #2b231e12;text-align:left;overflow-wrap:anywhere;}
+#sg-line-art-rescue *,#sg-line-art-rescue *::before,#sg-line-art-rescue *::after{box-sizing:border-box;}
+body #farmsie-menu #sg-line-art-rescue .sg-rescue-kicker{font:700 11px/1.4 system-ui,sans-serif!important;color:#73552d!important;letter-spacing:.09em;margin:0 0 7px;}
+body #farmsie-menu #sg-line-art-rescue h3{font:700 clamp(24px,5vw,30px)/1.2 Georgia,serif!important;color:#6b2d38!important;margin:0 0 9px;}
+body #farmsie-menu #sg-line-art-rescue p{font:400 15px/1.55 system-ui,sans-serif!important;color:#514b47!important;margin:0 0 14px;}
+#sg-rescue-details>summary{display:block;list-style:none;cursor:pointer;background:#6b2d38;color:#fff!important;border-radius:10px;padding:13px 16px;text-align:center;font:700 15px/1.4 system-ui,sans-serif;min-height:44px;}
+#sg-rescue-details>summary::-webkit-details-marker{display:none;}
+#sg-rescue-details>summary::after{content:' +';}
+#sg-rescue-details[open]>summary::after{content:' −';}
+#sg-rescue-form{display:grid;gap:8px;margin-top:16px;}
+body #farmsie-menu #sg-rescue-form label{font:600 14px/1.4 system-ui,sans-serif!important;margin-top:5px;text-align:left;color:#29272b!important;}
+#sg-rescue-form input:not([type=checkbox]),#sg-rescue-form select,#sg-rescue-form textarea{width:100%;min-width:0;max-width:100%;min-height:44px;margin:0;padding:11px 12px;border:1px solid #b5a48c;border-radius:9px;background:#fff;color:#29272b;font:400 16px/1.4 system-ui,sans-serif;}
+#sg-rescue-form input[type=file]{padding:9px;font-size:14px;}
+#sg-rescue-form textarea{resize:vertical;}
+body #farmsie-menu #sg-rescue-form p.sg-rescue-note{font:400 13px/1.5 system-ui,sans-serif!important;color:#645a52!important;margin:0 0 5px;}
+#sg-rescue-form .sg-rescue-consent{display:flex;align-items:flex-start;gap:10px;margin:6px 0;}
+#sg-rescue-form input[type=checkbox]{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:#6b2d38;}
+#sg-rescue-captcha{width:100%;min-width:0;min-height:65px;}
+#sg-rescue-form button{width:100%;min-height:44px;white-space:normal;border:0;border-radius:10px;padding:12px 14px;background:#6b2d38;color:#fff!important;font:700 15px/1.4 system-ui,sans-serif;cursor:pointer;}
+#sg-rescue-form button[disabled]{opacity:.52;cursor:not-allowed;}
+#sg-rescue-form #sg-rescue-retry{background:#fffaf0;border:1px solid #b18547;color:#533a2e!important;}
+#sg-rescue-form [hidden]{display:none!important;}
+body #farmsie-menu #sg-rescue-status{margin:0;font:600 14px/1.5 system-ui,sans-serif!important;}
+body #farmsie-menu #sg-rescue-status[data-kind=error]{color:#9a3030!important;}
+body #farmsie-menu #sg-rescue-status[data-kind=success]{color:#29613e!important;}
+#sg-line-art-rescue :focus-visible{outline:3px solid #b18547;outline-offset:3px;}
+@media(max-width:380px){body #farmsie-menu #sg-line-art-rescue{padding:17px 12px;}}
+</style>
+<script id="sg-rescue-script">
+(() => {
+  'use strict';
+  const details = document.getElementById('sg-rescue-details');
+  const form = document.getElementById('sg-rescue-form');
+  const status = document.getElementById('sg-rescue-status');
+  const submit = document.getElementById('sg-rescue-submit');
+  const retry = document.getElementById('sg-rescue-retry');
+  const image = document.getElementById('sg-rescue-image');
+  const captcha = document.getElementById('sg-rescue-captcha');
+  const endpoint = form.action;
+  const sitekey = '0x4AAAAAAHAGx6e1szReaCq6';
+  const maxSize = 5 * 1024 * 1024;
+  let token = '', widgetId = null, busy = false, loading = false;
+  function message(text, kind = '') {
+    status.textContent = text;
+    status.dataset.kind = kind;
+  }
+  function updateButton() { submit.disabled = busy || !token; }
+  function unavailable() {
+    token = ''; loading = false; updateButton(); retry.hidden = false;
+    if (!busy) message('Security verification is unavailable. Please retry.', 'error');
+  }
+  function renderWidget() {
+    if (widgetId !== null) return;
+    try {
+      widgetId = window.turnstile.render(captcha, {
+        sitekey, action: 'line_art_rescue', size: 'flexible',
+        'response-field': false,
+        callback(value) {
+          token = value; retry.hidden = true; updateButton();
+          if (!busy && status.textContent.startsWith('Loading security')) message('');
+          if (!busy && status.textContent.startsWith('Security verification is unavailable')) message('');
+        },
+        'expired-callback'() { token = ''; updateButton(); if (!busy) { retry.hidden = false; message('Security verification expired. Please retry.', 'error'); } },
+        'error-callback'() { unavailable(); }
+      });
+      loading = false;
+    } catch { unavailable(); }
+  }
+  function loadWidget() {
+    if (loading || widgetId !== null) return;
+    loading = true; retry.hidden = true; message('Loading security verification…');
+    if (window.turnstile) { window.turnstile.ready(renderWidget); return; }
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    const timer = setTimeout(() => { script.remove(); unavailable(); }, 15000);
+    script.onload = () => {
+      clearTimeout(timer);
+      if (window.turnstile) window.turnstile.ready(renderWidget); else unavailable();
+    };
+    script.onerror = () => { clearTimeout(timer); script.remove(); unavailable(); };
+    document.head.appendChild(script);
+  }
+  function resetWidget() {
+    token = ''; updateButton();
+    if (widgetId !== null && window.turnstile) {
+      try { window.turnstile.reset(widgetId); } catch { unavailable(); }
+    }
+  }
+  details.addEventListener('toggle', () => { if (details.open) loadWidget(); });
+  retry.addEventListener('click', () => {
+    retry.hidden = true; message('Loading security verification…');
+    if (widgetId !== null) resetWidget(); else loadWidget();
+  });
+  function validateFile() {
+    const file = image.files[0];
+    let error = '';
+    if (file && (!file.size || file.size > maxSize)) error = 'Please select a nonempty image no larger than 5 MB.';
+    else if (file && !['image/png','image/jpeg','image/webp'].includes(file.type) && !(file.type === '' && /\.(png|jpe?g|webp)$/i.test(file.name))) error = 'Please choose a PNG, JPG or WebP image.';
+    image.setCustomValidity(error);
+    return !error;
+  }
+  image.addEventListener('change', validateFile);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!validateFile() || !form.reportValidity()) { image.reportValidity(); return; }
+    if (!token) { message('Please complete security verification first.', 'error'); return; }
+    const data = new FormData(form);
+    data.set('cf-turnstile-response', token);
+    busy = true; updateButton();
+    message('Submitting your artwork…');
+    try {
+      const response = await fetch(endpoint, {method:'POST', body:data, credentials:'omit', cache:'no-store', redirect:'error'});
+      const result = await response.json().catch(() => null);
+      if (response.status === 201 && result?.success === true) {
+        form.reset(); image.setCustomValidity('');
+        message('Thank you! Your artwork was submitted. We will review your request and contact you by email.', 'success');
+      } else if (response.status === 409) {
+        message('A free request has already been submitted using this email address.', 'error');
+      } else if (response.status === 413) {
+        message('Your upload is too large. Choose an image under 5 MB.', 'error');
+      } else if (response.status === 403) {
+        message('Security verification failed. Please complete it again and retry.', 'error');
+      } else if (response.status === 400) {
+        message('Please check your details and choose a valid PNG, JPG or WebP image under 5 MB.', 'error');
+      } else {
+        message('Your submission could not be confirmed. Please try again later.', 'error');
+      }
+    } catch {
+      message('Your submission could not be confirmed. Check your connection and try again.', 'error');
+    } finally {
+      busy = false; resetWidget(); updateButton();
+    }
+  });
+  if (details.open) loadWidget();
+})();
+</script>
 </body>
 </html>
