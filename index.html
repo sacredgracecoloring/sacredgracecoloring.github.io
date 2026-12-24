@@ -3308,57 +3308,109 @@ body #farmsie-menu #sg-rescue-status[data-kind=success]{color:#29613e!important;
   const sitekey = '0x4AAAAAAHAGx6e1szReaCq6';
   const maxSize = 5 * 1024 * 1024;
   let token = '', widgetId = null, busy = false, loading = false;
+  let verificationTimer = null, apiPromise = null, attempt = 0;
   function message(text, kind = '') {
     status.textContent = text;
     status.dataset.kind = kind;
   }
   function updateButton() { submit.disabled = busy || !token; }
-  function unavailable() {
-    token = ''; loading = false; updateButton(); retry.hidden = false;
-    if (!busy) message('Security verification is unavailable. Please retry.', 'error');
+  function clearVerificationTimer() { clearTimeout(verificationTimer); verificationTimer = null; }
+  function unavailable(text = 'Security verification is unavailable. Please retry.') {
+    clearVerificationTimer(); token = ''; loading = false;
+    updateButton(); retry.hidden = false;
+    if (!busy) message(text, 'error');
   }
-  function renderWidget() {
-    if (widgetId !== null) return;
+  function loadApi() {
+    if (apiPromise) return apiPromise;
+    apiPromise = new Promise((resolve, reject) => {
+      let script = null, finished = false;
+      const timer = setTimeout(() => fail(), 20000);
+      function fail() {
+        if (finished) return;
+        finished = true; clearTimeout(timer);
+        if (script) script.remove();
+        reject(new Error('Verification script timed out.'));
+      }
+      function ready() {
+        if (finished) return;
+        if (!window.turnstile || typeof window.turnstile.ready !== 'function') { fail(); return; }
+        try {
+          window.turnstile.ready(() => {
+            if (finished) return;
+            finished = true; clearTimeout(timer); resolve(window.turnstile);
+          });
+        } catch { fail(); }
+      }
+      if (window.turnstile) { ready(); return; }
+      script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.onload = ready;
+      script.onerror = fail;
+      document.head.appendChild(script);
+    }).catch(error => { apiPromise = null; throw error; });
+    return apiPromise;
+  }
+  function removeWidget() {
+    if (widgetId !== null && window.turnstile) {
+      try { window.turnstile.remove(widgetId); } catch {}
+    }
+    widgetId = null;
+    captcha.replaceChildren();
+  }
+  async function loadWidget() {
+    if (loading || token || busy || !details.open) return;
+    const current = ++attempt;
+    loading = true; retry.hidden = true; updateButton();
+    message('Loading security verification…');
+    clearVerificationTimer();
+    removeWidget();
     try {
-      widgetId = window.turnstile.render(captcha, {
+      const api = await loadApi();
+      if (current !== attempt || !details.open) return;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (current !== attempt || !details.open) return;
+      verificationTimer = setTimeout(() => {
+        if (current === attempt && !token) unavailable('Verification is taking too long. Tap Retry or try another browser or network.');
+      }, 35000);
+      widgetId = api.render(captcha, {
         sitekey, action: 'line_art_rescue', size: 'flexible',
+        appearance: 'always', retry: 'never',
         'response-field': false,
         callback(value) {
-          token = value; retry.hidden = true; updateButton();
-          if (!busy && status.textContent.startsWith('Loading security')) message('');
-          if (!busy && status.textContent.startsWith('Security verification is unavailable')) message('');
+          if (current !== attempt) return;
+          clearVerificationTimer(); token = value; loading = false;
+          retry.hidden = true; updateButton();
+          if (!busy && !status.dataset.kind) message('Security verification complete. You can submit your artwork.');
+          else if (!busy && /verification/i.test(status.textContent) && status.dataset.kind === 'error') message('Security verification complete. You can submit your artwork.');
         },
-        'expired-callback'() { token = ''; updateButton(); if (!busy) { retry.hidden = false; message('Security verification expired. Please retry.', 'error'); } },
-        'error-callback'() { unavailable(); }
+        'expired-callback'() { if (current === attempt) unavailable('Security verification expired. Please retry.'); },
+        'timeout-callback'() { if (current === attempt) unavailable('Security verification timed out. Please retry.'); },
+        'unsupported-callback'() { if (current === attempt) unavailable('This browser does not support verification. Try Chrome or another updated browser.'); },
+        'error-callback'(code) {
+          if (current !== attempt) return;
+          const safeCode = String(code || '').replace(/[^0-9]/g, '').slice(0, 12);
+          let text = 'Security verification failed. Please retry or try another browser.';
+          if (safeCode === '110200') text = 'This website hostname is not authorized in Cloudflare.';
+          if (['110100','110110','400020'].includes(safeCode)) text = 'Cloudflare could not recognize the site key. Please contact Sacred Grace.';
+          unavailable(text + (safeCode ? ' (Code ' + safeCode + ')' : ''));
+        }
       });
-      loading = false;
-    } catch { unavailable(); }
-  }
-  function loadWidget() {
-    if (loading || widgetId !== null) return;
-    loading = true; retry.hidden = true; message('Loading security verification…');
-    if (window.turnstile) { window.turnstile.ready(renderWidget); return; }
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.async = true;
-    const timer = setTimeout(() => { script.remove(); unavailable(); }, 15000);
-    script.onload = () => {
-      clearTimeout(timer);
-      if (window.turnstile) window.turnstile.ready(renderWidget); else unavailable();
-    };
-    script.onerror = () => { clearTimeout(timer); script.remove(); unavailable(); };
-    document.head.appendChild(script);
-  }
-  function resetWidget() {
-    token = ''; updateButton();
-    if (widgetId !== null && window.turnstile) {
-      try { window.turnstile.reset(widgetId); } catch { unavailable(); }
+    } catch {
+      if (current === attempt) unavailable('Could not load Cloudflare verification. Please retry or check your network.');
     }
   }
-  details.addEventListener('toggle', () => { if (details.open) loadWidget(); });
+  function resetWidget() {
+    ++attempt; clearVerificationTimer(); token = ''; loading = false;
+    removeWidget(); updateButton(); retry.hidden = false;
+  }
+  details.addEventListener('toggle', () => {
+    if (details.open) loadWidget();
+    else if (!busy) { ++attempt; clearVerificationTimer(); token = ''; loading = false; removeWidget(); updateButton(); }
+  });
   retry.addEventListener('click', () => {
-    retry.hidden = true; message('Loading security verification…');
-    if (widgetId !== null) resetWidget(); else loadWidget();
+    if (busy) return;
+    resetWidget(); loadWidget();
   });
   function validateFile() {
     const file = image.files[0];
