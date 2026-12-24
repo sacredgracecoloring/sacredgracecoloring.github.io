@@ -41,6 +41,35 @@ if(typeof module!=='undefined')module.exports=FarmsieLayerStack;
  return {download,blob,pdf};
 })();
 </script>
+    <script>
+// Owner Mode: use Umami's supported, browser-local exclusion flag.
+(function () {
+  const key = 'umami.disabled';
+  function applyOwnerCommand(reloadAfter) {
+    const command = location.hash;
+    if (!['#sg-owner-on', '#sg-owner-off', '#sg-owner-status'].includes(command)) return;
+    let message;
+    let changed = false;
+    try {
+      if (command === '#sg-owner-on') { localStorage.setItem(key, '1'); changed = true; }
+      if (command === '#sg-owner-off') { localStorage.removeItem(key); changed = true; }
+      const enabled = Boolean(localStorage.getItem(key));
+      message = enabled
+        ? 'Owner Mode is ON. This browser is excluded from Sacred Grace Umami analytics.'
+        : 'Owner Mode is OFF. This browser can be counted in Sacred Grace Umami analytics.';
+    } catch (error) {
+      message = 'Owner Mode could not access browser storage. Check your browser settings and try again.';
+    }
+    // Remove only our command; preserve existing page parameters and unrelated hashes.
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (error) {}
+    window.alert(message);
+    if (reloadAfter && changed) location.reload();
+  }
+  // Run before the deferred Umami script initializes; also support same-page links.
+  applyOwnerCommand(false);
+  window.addEventListener('hashchange', function () { applyOwnerCommand(true); });
+})();
+    </script>
     <script defer src="https://cloud.umami.is/script.js"
       data-website-id="717b10e6-44eb-4489-9562-24b593f53ab1"></script>
 
