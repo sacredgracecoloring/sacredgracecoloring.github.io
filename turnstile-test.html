@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sacred Grace — Verification Test</title>
+<style>body{font:17px/1.55 system-ui,sans-serif;background:#faf7f0;color:#39232b;margin:0;padding:24px}main{max-width:580px;margin:25px auto;background:white;padding:22px;border:1px solid #e3d9cc;border-radius:12px}h1{font-size:24px}#status{background:#f3eee7;padding:12px;border-radius:8px;overflow-wrap:anywhere}button{font:inherit;padding:9px 15px;margin-top:12px}#widget{margin:18px 0;min-height:70px}small{display:block;color:#655b5e}</style>
+</head>
+<body><main>
+<h1>Cloudflare verification test</h1>
+<p>This isolated test checks whether Cloudflare can issue a verification token. It does not upload artwork, collect personal information, or contact Supabase.</p>
+<small id="host"></small>
+<div id="widget"></div>
+<p id="status" role="status" aria-live="polite">Loading Cloudflare script…</p>
+<button type="button" onclick="location.reload()">Try again</button>
+<script>
+const statusBox=document.getElementById('status');
+const show=msg=>{statusBox.textContent=msg;};
+document.getElementById('host').textContent='Current hostname: '+(location.hostname||'(local file)');
+let finished=false, timer;
+function finish(message){finished=true;clearTimeout(timer);show(message);}
+window.startTurnstileTest=function(){
+  if(finished)return;
+  show('Cloudflare script loaded. Waiting for verification…');
+  try{
+    window.turnstile.render('#widget',{
+      sitekey:'0x4AAAAAAHAGx6e1szReaCq6',
+      action:'line_art_rescue',size:'flexible',theme:'light',retry:'never',
+      callback:()=>finish('SUCCESS: Cloudflare issued a verification token. No backend validation was attempted.'),
+      'error-callback':code=>{finish('Cloudflare error code: '+String(code));return true;},
+      'expired-callback':()=>finish('Verification expired. Tap Try again.'),
+      'timeout-callback':()=>finish('Cloudflare challenge timed out. Tap Try again.'),
+      'unsupported-callback':()=>finish('Cloudflare reports this browser is unsupported.')
+    });
+  }catch(error){finish('Widget could not render: '+error.message);}
+};
+if(location.hostname!=='sacredgracecoloring.github.io'){
+  finish('Upload this file to the Sacred Grace GitHub Pages site and open its HTTPS address. This hostname is not configured for the real widget.');
+}else{
+  timer=setTimeout(()=>finish('No verification result after 30 seconds. Try another browser or network. The script or challenge may be blocked.'),30000);
+  const script=document.createElement('script');
+  script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?onload=startTurnstileTest&render=explicit';
+  script.async=true;
+  script.onerror=()=>finish('Cloudflare script failed to load. Check your browser or network.');
+  document.head.appendChild(script);
+}
+</script>
+</main></body></html>
