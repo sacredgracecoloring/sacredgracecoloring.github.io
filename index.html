@@ -1610,8 +1610,13 @@ data-color="rgba(93,64,55,255)">
           <label for="sg-rescue-image">Upload your artwork <span aria-hidden="true">*</span></label>
           <input id="sg-rescue-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="sg-rescue-file-note" required>
           <p id="sg-rescue-file-note" class="sg-rescue-note">PNG, JPG or WebP, up to 5 MB. Please don't upload sensitive personal information.</p>
-          <label class="sg-rescue-consent"><input type="checkbox" name="ownership_confirmed" value="true" required><span>I own this artwork or have permission to modify it.</span></label>
-          <p class="sg-rescue-note">Your drawing, email and request details are submitted privately for review and to return your artwork. They are not published in the gallery or used to subscribe you to our newsletter. Cloudflare Turnstile helps prevent spam.</p>
+          <label class="sg-rescue-consent"><input type="checkbox" name="ownership_confirmed" value="true" required><span>I confirm that I have the necessary rights and permissions to submit this artwork for restoration.</span></label>
+          <fieldset class="sg-rescue-publication">
+            <legend>Artwork publication permission</legend>
+            <label class="sg-rescue-consent"><input type="radio" name="publish_permission" value="false" checked required><span>Keep my artwork private.</span></label>
+            <label class="sg-rescue-consent"><input type="radio" name="publish_permission" value="true" required><span>I confirm that I have the right to authorize publication and grant Sacred Grace Coloring nonexclusive permission to restore, publish and distribute the restored version on its website as a free coloring page for others to download and use.</span></label>
+          </fieldset>
+          <p class="sg-rescue-note">Your artwork, email and request details are submitted privately for review and to return your restored artwork. Only restored artwork with your permission may be published after review. Your name, email and request details will not be displayed in the gallery or used to subscribe you to our newsletter. Cloudflare Turnstile helps prevent spam.</p>
           <div id="sg-rescue-captcha" aria-label="Security verification"></div>
           <button type="button" id="sg-rescue-retry" hidden>Retry security verification</button>
           <button type="submit" id="sg-rescue-submit" disabled>Submit Free Cleanup Request</button>
@@ -3277,12 +3282,14 @@ body #farmsie-menu #sg-line-art-rescue p{font:400 15px/1.55 system-ui,sans-serif
 #sg-rescue-details[open]>summary::after{content:' −';}
 #sg-rescue-form{display:grid;gap:8px;margin-top:16px;}
 body #farmsie-menu #sg-rescue-form label{font:600 14px/1.4 system-ui,sans-serif!important;margin-top:5px;text-align:left;color:#29272b!important;}
-#sg-rescue-form input:not([type=checkbox]),#sg-rescue-form select,#sg-rescue-form textarea{width:100%;min-width:0;max-width:100%;min-height:44px;margin:0;padding:11px 12px;border:1px solid #b5a48c;border-radius:9px;background:#fff;color:#29272b;font:400 16px/1.4 system-ui,sans-serif;}
+#sg-rescue-form input:not([type=checkbox]):not([type=radio]),#sg-rescue-form select,#sg-rescue-form textarea{width:100%;min-width:0;max-width:100%;min-height:44px;margin:0;padding:11px 12px;border:1px solid #b5a48c;border-radius:9px;background:#fff;color:#29272b;font:400 16px/1.4 system-ui,sans-serif;}
 #sg-rescue-form input[type=file]{padding:9px;font-size:14px;}
 #sg-rescue-form textarea{resize:vertical;}
 body #farmsie-menu #sg-rescue-form p.sg-rescue-note{font:400 13px/1.5 system-ui,sans-serif!important;color:#645a52!important;margin:0 0 5px;}
 #sg-rescue-form .sg-rescue-consent{display:flex;align-items:flex-start;gap:10px;margin:6px 0;}
-#sg-rescue-form input[type=checkbox]{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:#6b2d38;}
+#sg-rescue-form input[type=checkbox],#sg-rescue-form input[type=radio]{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:#6b2d38;}
+#sg-rescue-form .sg-rescue-publication{min-width:0;border:1px solid #d8c8a8;border-radius:9px;padding:10px 12px;margin:6px 0;}
+#sg-rescue-form .sg-rescue-publication legend{font:600 14px/1.4 system-ui,sans-serif;color:#29272b;padding:0 4px;}
 #sg-rescue-captcha{width:100%;min-width:0;min-height:65px;}
 #sg-rescue-form button{width:100%;min-height:44px;white-space:normal;border:0;border-radius:10px;padding:12px 14px;background:#6b2d38;color:#fff!important;font:700 15px/1.4 system-ui,sans-serif;cursor:pointer;}
 #sg-rescue-form button[disabled]{opacity:.52;cursor:not-allowed;}
