@@ -371,6 +371,13 @@ body #canvas-container {bottom:260px;}
     </header>
 
     <div id="canvas-container">
+        <section id="sg-art-load-panel" hidden>
+          <p id="sg-art-load-message" role="status" aria-live="polite"></p>
+          <div id="sg-art-load-actions" class="sg-art-load-actions" hidden>
+            <button id="sg-retry-art" type="button">Retry picture</button>
+            <button id="sg-report-art" class="sg-report-art" type="button">Report picture</button>
+          </div>
+        </section>
         <canvas id="coloring-canvas"></canvas>
     </div>
 
@@ -800,37 +807,49 @@ data-color="rgba(93,64,55,255)">
             flushPictureAnalytics();
         }
 
-        function loadBookPage(num, source) {
+        function loadBookPage(num, source, retry = false) {
+            if (!Object.prototype.hasOwnProperty.call(pageImages, num)) return;
             sgBehavior.beforePageChange();
             window.farmsieBeforePageChange?.();
             currentPage = num;
             const generation = ++pageLoadGeneration;
             pageReady = false;
             boundaryMask = null;
+            const panel = document.getElementById('sg-art-load-panel');
+            const message = document.getElementById('sg-art-load-message');
+            const actions = document.getElementById('sg-art-load-actions');
+            panel.hidden = false; actions.hidden = true;
+            message.textContent = 'Loading picture…';
             document.getElementById('page-title').innerText = `${pageDetails[num].name} • ${Object.keys(pageImages).map(Number).indexOf(num)+1}/${Object.keys(pageImages).length}`;
+            function showLoadError(error) {
+                if (generation !== pageLoadGeneration) return;
+                pageReady = false;
+                panel.hidden = false; actions.hidden = false;
+                message.textContent = 'This picture could not be opened. Please try again or report the problem.';
+                console.warn('Sacred Grace: could not open', pageImages[num], error);
+            }
+            document.getElementById('sg-retry-art').onclick = () => loadBookPage(num, source, true);
+            document.getElementById('sg-report-art').onclick = () => window.sgOpenFeedback?.('image_problem', true);
             baseImage.onload = async () => {
                 if (generation !== pageLoadGeneration) return;
-                canvas.width = baseImage.width;
-                canvas.height = baseImage.height;
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(baseImage, 0, 0);
-                buildBoundaryMask();
-                const saved = await restorePageProgress(num, generation);
-                if(generation!==pageLoadGeneration)return;
-                await window.farmsieInitLayers?.(saved,generation);
-                if (generation === pageLoadGeneration) {
-    pageReady = true;
-
-    trackPictureLoad(num, source);
-    sgBehavior.pageLoaded(num, source);
-                }
+                try {
+                    canvas.width = baseImage.naturalWidth;
+                    canvas.height = baseImage.naturalHeight;
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(baseImage, 0, 0);
+                    buildBoundaryMask();
+                    const saved = await restorePageProgress(num, generation);
+                    if (generation !== pageLoadGeneration) return;
+                    await window.farmsieInitLayers?.(saved, generation);
+                    if (generation !== pageLoadGeneration) return;
+                    panel.hidden = true;
+                    pageReady = true;
+                    trackPictureLoad(num, source);
+                    sgBehavior.pageLoaded(num, source);
+                } catch (error) { showLoadError(error); }
             };
-            baseImage.onerror = () => {
-                if (generation === pageLoadGeneration) {
-                    console.warn('Farmsie: could not load', pageImages[num]);
-                }
-            };
-            baseImage.src = pageImages[num];
+            baseImage.onerror = showLoadError;
+            baseImage.src = retry ? pageImages[num] + '?retry=' + Date.now() : pageImages[num];
         }
 
         document.querySelectorAll('.color-btn').forEach(btn => {
@@ -1624,6 +1643,11 @@ data-color="rgba(93,64,55,255)">
           <noscript><p>JavaScript is required to submit an artwork request.</p></noscript>
         </form>
       </details>
+    </section>
+    <section id="sg-feedback-entry" aria-labelledby="sg-feedback-heading">
+      <h3 id="sg-feedback-heading">Help us improve</h3>
+      <p>Having trouble opening a picture, coloring or downloading? Share a suggestion or tell us what went wrong.</p>
+      <button id="sg-feedback-home" type="button">Give Feedback</button>
     </section>
     <section id="sg-history-entry" aria-label="Faith History"><h3>Faith History &amp; Saints</h3><p>Discover the people, Scripture and stories behind the artwork.</p><a href="history.html">Explore Faith History →</a></section>
 
@@ -3489,5 +3513,159 @@ body #farmsie-menu #sg-rescue-status[data-kind=success]{color:#29613e!important;
   if (details.open) loadWidget();
 })();
 </script>
+<style id="sg-feedback-style">
+#sg-feedback-entry{box-sizing:border-box;width:100%;max-width:650px;margin:16px auto;padding:18px;border:1px solid #d8c8a8;border-radius:14px;background:#fffdf8;text-align:left}
+body #farmsie-menu #sg-feedback-entry h3{font:700 23px/1.25 Georgia,serif!important;color:#1e3a5f!important;margin:0 0 8px;text-shadow:none!important;-webkit-text-stroke:0!important}
+body #farmsie-menu #sg-feedback-entry p{font:400 15px/1.5 system-ui,sans-serif!important;color:#514b47!important;margin:0 0 12px;text-shadow:none!important;-webkit-text-stroke:0!important}
+#sg-feedback-dialog{box-sizing:border-box;width:min(92vw,520px);max-height:90dvh;overflow:auto;border:1px solid #d8c8a8;border-radius:16px;background:#fffdf8;color:#2d2927;padding:20px;text-align:left;user-select:text;-webkit-user-select:text}
+#sg-feedback-dialog::backdrop{background:#17223599}
+#sg-feedback-dialog *{box-sizing:border-box;font-family:system-ui,sans-serif;text-shadow:none!important;-webkit-text-stroke:0!important}
+#sg-feedback-dialog h2{font:700 25px/1.25 Georgia,serif;color:#1e3a5f;margin:0}
+#sg-feedback-dialog p{color:#514b47;font:14px/1.5 system-ui;margin:10px 0}
+#sg-feedback-dialog label{display:block;color:#352e2b;font:600 14px/1.35 system-ui;margin:14px 0 6px}
+#sg-feedback-dialog input,#sg-feedback-dialog select,#sg-feedback-dialog textarea{display:block;width:100%;padding:11px;border:1px solid #baae9e;border-radius:8px;background:white;color:#222;font:16px/1.4 system-ui}
+#sg-feedback-dialog textarea{resize:vertical;min-height:105px}
+#sg-feedback-dialog [hidden],#sg-art-load-panel [hidden],#sg-art-load-panel[hidden]{display:none!important}
+#sg-feedback-dialog .sg-fb-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#sg-feedback-dialog button,#sg-feedback-entry button,#sg-art-load-panel button{border:1px solid #1e3a5f;border-radius:9px;background:#1e3a5f;color:white!important;padding:11px 14px;min-height:44px;font:650 15px/1.3 system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;cursor:pointer}
+#sg-feedback-dialog #sg-fb-close,#sg-feedback-dialog #sg-fb-retry,#sg-art-load-panel button.sg-report-art{background:#fff;color:#1e3a5f!important}
+#sg-feedback-dialog #sg-fb-submit{width:100%;background:#6b2d38;border-color:#6b2d38;margin-top:10px}
+#sg-feedback-dialog button:disabled{opacity:.55;cursor:not-allowed}
+#sg-feedback-dialog :focus-visible,#sg-feedback-entry :focus-visible,#sg-art-load-panel :focus-visible{outline:3px solid #b18547;outline-offset:2px}
+#sg-feedback-dialog #sg-fb-status[data-kind="error"]{color:#9b2734}
+#sg-feedback-dialog #sg-fb-status[data-kind="success"]{color:#21633b}
+#sg-feedback-dialog #sg-fb-captcha{max-width:100%;overflow:hidden;margin:12px 0}
+#sg-art-load-panel{position:absolute;z-index:8;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:20px;background:#f8f4ea;color:#1e3a5f;text-align:center}
+#sg-art-load-panel p{max-width:420px;font:600 15px/1.45 system-ui,sans-serif;text-shadow:none!important;-webkit-text-stroke:0!important}
+#sg-art-load-panel .sg-art-load-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+</style>
+<dialog id="sg-feedback-dialog" aria-labelledby="sg-fb-title">
+  <div class="sg-fb-top"><h2 id="sg-fb-title">Share your feedback</h2><button id="sg-fb-close" type="button" aria-label="Close feedback">✕</button></div>
+  <p>Help us make Sacred Grace Coloring easier to use. No account needed.</p>
+  <form id="sg-feedback-form">
+    <p id="sg-fb-page" hidden></p>
+    <label for="sg-fb-category">What would you like to tell us?</label>
+    <select id="sg-fb-category" name="category" required>
+      <option value="" selected disabled>Choose a topic</option>
+      <option value="image_problem">Picture won't open or color</option>
+      <option value="download_problem">Download or printing problem</option>
+      <option value="website_problem">Website problem</option>
+      <option value="artwork_request">Request a saint or Bible story</option>
+      <option value="feature_request">Suggest a feature</option>
+      <option value="experience">Share my experience</option>
+      <option value="other">Something else</option>
+    </select>
+    <label for="sg-fb-rating">Overall experience (optional)</label>
+    <select id="sg-fb-rating" name="rating"><option value="">No rating</option><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Okay</option><option value="2">2 — Difficult</option><option value="1">1 — Very difficult</option></select>
+    <label for="sg-fb-message">Your feedback</label>
+    <textarea id="sg-fb-message" name="message" required minlength="5" maxlength="2000" placeholder="What happened, or what would you like us to improve?"></textarea>
+    <label for="sg-fb-email">Email (optional, if you'd like a reply)</label>
+    <input id="sg-fb-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+    <p>Feedback is private and reviewed by Sacred Grace. Your email is not displayed publicly or added to our newsletter. Please don't include sensitive information.</p>
+    <div id="sg-fb-captcha" aria-label="Security verification"></div>
+    <button type="button" id="sg-fb-retry" hidden>Retry security verification</button>
+    <button type="submit" id="sg-fb-submit" disabled>Send feedback</button>
+    <p id="sg-fb-status" role="status" aria-live="polite"></p>
+  </form>
+</dialog>
+<script id="sg-feedback-script">
+(() => {
+  'use strict';
+  const dialog=document.getElementById('sg-feedback-dialog'), form=document.getElementById('sg-feedback-form');
+  const status=document.getElementById('sg-fb-status'), captcha=document.getElementById('sg-fb-captcha');
+  const submit=document.getElementById('sg-fb-submit'), retry=document.getElementById('sg-fb-retry'), close=document.getElementById('sg-fb-close');
+  const category=document.getElementById('sg-fb-category'), pageLabel=document.getElementById('sg-fb-page');
+  const endpoint='https://avblqctnqrmxuqmingec.supabase.co/functions/v1/submit-feedback';
+  const sitekey='0x4AAAAAAHAGx6e1szReaCq6';
+  let token='', widget=null, attempt=0, busy=false, timeout=null, apiPromise=null, page=null;
+  const say=(message,kind='')=>{status.textContent=message;status.dataset.kind=kind;};
+  const update=()=>{submit.disabled=busy||!token;close.disabled=busy;};
+  function clearWidget(){
+    ++attempt;clearTimeout(timeout);token='';
+    if(widget!==null&&window.turnstile){try{window.turnstile.remove(widget);}catch{}}
+    widget=null;captcha.replaceChildren();update();
+  }
+  function getApi(){
+    if(window.turnstile?.render)return Promise.resolve(window.turnstile);
+    if(apiPromise)return apiPromise;
+    apiPromise=new Promise((resolve,reject)=>{
+      let elapsed=0,script=null;
+      const poll=setInterval(()=>{
+        elapsed+=200;
+        if(window.turnstile?.render){clearInterval(poll);resolve(window.turnstile);}
+        else if(elapsed>=30000){clearInterval(poll);script?.remove();reject(Error('Verification loading timed out'));}
+      },200);
+      if(!document.querySelector('script[src*="challenges.cloudflare.com/turnstile/v0/api.js"]')){
+        script=document.createElement('script');
+        script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async=true;
+        script.onerror=()=>{clearInterval(poll);script.remove();reject(Error('Verification unavailable'));};
+        document.head.appendChild(script);
+      }
+    }).finally(()=>{apiPromise=null;});
+    return apiPromise;
+  }
+  async function verify(keepStatus=false){
+    clearWidget();const current=attempt;retry.hidden=true;
+    if(!keepStatus)say('Loading security verification…');
+    const fail=message=>{
+      if(current!==attempt)return;
+      clearWidget();retry.hidden=false;if(!busy)say(message,'error');
+    };
+    try{
+      if(!['https:','http:'].includes(location.protocol))throw Error('Publish the page before testing security verification');
+      const api=await getApi();
+      if(current!==attempt||!dialog.open)return;
+      timeout=setTimeout(()=>fail('Verification is taking too long. Please retry.'),40000);
+      widget=api.render(captcha,{sitekey,action:'site_feedback',size:'flexible',appearance:'always',retry:'never','response-field':false,
+        callback(value){if(current!==attempt)return;clearTimeout(timeout);token=value;update();if(!busy&&!keepStatus)say('Verification complete. You can send your feedback.');},
+        'expired-callback'(){fail('Verification expired. Please retry.');},
+        'timeout-callback'(){fail('Verification timed out. Please retry.');},
+        'error-callback'(){fail('Security verification could not load. Please retry.');}
+      });
+    }catch(error){fail(error.message==='Publish the page before testing security verification'?error.message:'Security verification could not load. Check your connection and retry.');}
+  }
+  window.sgOpenFeedback=(topic='',withPage=false)=>{
+    if(dialog.open||busy)return;
+    page=withPage&&pageDetails[currentPage]?{id:Number(currentPage),name:pageDetails[currentPage].name}:null;
+    pageLabel.hidden=!page;pageLabel.textContent=page?'About this picture: '+page.name:'';
+    if(topic)category.value=topic;
+    dialog.showModal();verify();
+  };
+  document.getElementById('sg-feedback-home').onclick=()=>window.sgOpenFeedback();
+  const editor=document.createElement('button');editor.type='button';editor.textContent='Give Feedback';editor.id='sg-editor-feedback';
+  editor.onclick=()=>{document.getElementById('farmsie-more-drawer').open=false;window.sgOpenFeedback('',true);};
+  document.getElementById('farmsie-export-controls')?.append(editor);
+  close.onclick=()=>{if(!busy)dialog.close();};
+  dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+  dialog.addEventListener('close',()=>{clearWidget();retry.hidden=true;});
+  retry.onclick=()=>verify();
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(busy||!form.reportValidity())return;
+    const fields=new FormData(form), message=String(fields.get('message')||'').trim();
+    if(message.length<5){say('Please enter at least five characters.','error');return;}
+    if(!token){say('Please complete the security verification.','error');return;}
+    busy=true;update();say('Sending your feedback…');
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),40000);
+    try{
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',cache:'no-store',signal:controller.signal,body:JSON.stringify({
+        category:fields.get('category'), rating:fields.get('rating')?Number(fields.get('rating')):null,
+        message,email:String(fields.get('email')||'').trim()||null,page_id:page?.id??null,page_name:page?.name??null,token
+      })});
+      const result=await response.json().catch(()=>null);
+      if(response.status===201&&result?.success===true){
+        form.reset();say('Thank you! Your feedback was received.','success');
+        clearWidget();retry.hidden=true;
+      }else{
+        say(response.status===403?'Verification was not accepted. Please retry.':response.status===400?'Please check your feedback and try again.':'Feedback could not be confirmed. Please try again later.','error');
+        clearWidget();retry.hidden=false;
+      }
+    }catch{say('Feedback could not be confirmed. Check your connection and retry.','error');clearWidget();retry.hidden=false;}
+    finally{clearTimeout(timer);busy=false;update();}
+  });
+})();
+</script>
+
 </body>
 </html>
