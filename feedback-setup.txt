@@ -1,0 +1,35 @@
+SACRED GRACE COLORING — FEEDBACK SETUP
+
+Your existing Line Art Rescue, Resend notifications, Cloudflare widget,
+membership system, artwork IDs, and saved coloring are unchanged.
+
+1. SUPABASE: open your existing project, open SQL Editor, and run the entire
+   sacred-grace-feedback.sql file once. It makes a private site_feedback table.
+
+2. EDGE FUNCTIONS: create a NEW function named submit-feedback.
+   In its index.ts editor, paste the entire submit-feedback.ts file.
+   Do NOT replace rapid-processor or any existing function.
+   Disable Verify JWT for this new function because visitors are anonymous.
+   The function validates a Cloudflare Turnstile token for each submission.
+   Deploy it.
+
+   Existing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and RESEND_API_KEY secrets
+   are reused automatically. It looks for the Turnstile secret under common
+   names, including TURNSTILE_SECRET_KEY or TURNSTILE_SECRET. If yours uses
+   a different secret name, set TURNSTILE_SECRET_KEY to the same secret value
+   (never place the secret in public index.html).
+
+3. GITHUB: upload the updated index.html to the root of your existing
+   sacredgracecoloring.github.io repository, replacing the old index.
+   Extract sacred-grace-fixed-pngs.zip. Upload its 29 PNG files to the SAME
+   root folder, replacing files with identical names. No new website or
+   images folder is needed. Their decoded pixels and dimensions are identical.
+
+4. TEST: after GitHub Pages updates, open your actual site. Tap Give Feedback,
+   submit a test, then check Supabase Table Editor → site_feedback.
+   The test should also notify sacredgracecoloring@gmail.com through Resend.
+   If email fails, the feedback is still saved in the database.
+
+Visitor feedback is never publicly readable or listed in the community.
+If a picture fails to load in the coloring editor, visitors get a Retry Picture
+button and a Report Picture button that attaches its page name and number.
