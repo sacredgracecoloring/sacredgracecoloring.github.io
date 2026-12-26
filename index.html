@@ -3575,7 +3575,7 @@ body #farmsie-menu #sg-feedback-entry p{font:400 15px/1.5 system-ui,sans-serif!i
   const status=document.getElementById('sg-fb-status'), captcha=document.getElementById('sg-fb-captcha');
   const submit=document.getElementById('sg-fb-submit'), retry=document.getElementById('sg-fb-retry'), close=document.getElementById('sg-fb-close');
   const category=document.getElementById('sg-fb-category'), pageLabel=document.getElementById('sg-fb-page');
-  const endpoint='https://avblqctnqrmxuqmingec.supabase.co/functions/v1/submit-feedback';
+  const endpoint='https://avblqctnqrmxuqmingec.supabase.co/functions/v1/smooth-processor';
   const sitekey='0x4AAAAAAHAGx6e1szReaCq6';
   let token='', widget=null, attempt=0, busy=false, timeout=null, apiPromise=null, page=null;
   const say=(message,kind='')=>{status.textContent=message;status.dataset.kind=kind;};
