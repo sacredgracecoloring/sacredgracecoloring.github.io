@@ -1971,6 +1971,46 @@ function showCategories() {
     grid.appendChild(wordSearch);
     grid.appendChild(createPrayerPanel());
 
+    // Automatically feature the latest eight stable artwork IDs.
+    // IDs are assigned in ascending order when new drawings are added.
+    const recentIds = Object.keys(pageImages)
+        .map(Number)
+        .filter(id => Number.isInteger(id) && pageDetails[id]?.name && pageImages[id])
+        .sort((a, b) => b - a)
+        .slice(0, 8);
+    if (recentIds.length) {
+        const recentSection = document.createElement('section');
+        recentSection.id = 'sg-recently-added';
+        recentSection.setAttribute('aria-labelledby', 'sg-recent-title');
+        const recentTitle = document.createElement('h3');
+        recentTitle.id = 'sg-recent-title';
+        recentTitle.textContent = 'Recently Added';
+        const recentGrid = document.createElement('div');
+        recentGrid.className = 'sg-recent-grid';
+        recentIds.forEach(pageNumber => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'sg-recent-card';
+            card.dataset.pageId = String(pageNumber);
+            card.setAttribute('aria-label', 'Color ' + pageDetails[pageNumber].name);
+            const picture = document.createElement('img');
+            picture.src = pageImages[pageNumber];
+            picture.alt = '';
+            picture.loading = 'lazy';
+            picture.decoding = 'async';
+            const name = document.createElement('span');
+            name.textContent = pageDetails[pageNumber].name;
+            card.append(picture, name);
+            card.addEventListener('click', () => {
+                loadBookPage(pageNumber, 'recently_added');
+                menu.hidden = true;
+            });
+            recentGrid.appendChild(card);
+        });
+        recentSection.append(recentTitle, recentGrid);
+        document.getElementById('sg-home-collections').appendChild(recentSection);
+    }
+
     const billboard = document.createElement('section');
     billboard.className = 'farmsie-billboard';
     billboard.setAttribute('aria-label', 'Available coloring collections');
@@ -3038,6 +3078,15 @@ body #farmsie-menu #sg-home-mission {margin:0 auto 18px;max-width:540px;color:#3
 body #farmsie-menu #sg-season-copy {margin:0 auto 16px;max-width:540px;color:#29272b!important;font:400 16px/1.6 system-ui,sans-serif!important;}
 body #farmsie-menu #sg-start-coloring {display:block;width:100%;min-height:48px;border:0;border-radius:9px;background:#6b2d38;color:#fff!important;padding:13px 10px;font:700 16px/1.3 system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;cursor:pointer;}
 #sg-home-collections {border-top:1px solid #d8c8a8;padding-top:16px;scroll-margin-top:12px;}
+#sg-recently-added {margin:0 0 24px; text-align:left;}
+body #farmsie-menu #sg-recent-title {margin:0 0 12px;color:#29272b!important;font:700 20px/1.35 system-ui,sans-serif!important;letter-spacing:-.02em;}
+.sg-recent-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+body #farmsie-menu .sg-recent-card {display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:0;overflow:hidden;border:1px solid #dcc9ad;border-radius:12px;background:#fffefa;box-shadow:0 3px 10px #563b2714;text-align:left;cursor:pointer;}
+#sg-recently-added .sg-recent-card img {display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:white;border-bottom:1px solid #eee4d4;}
+body #farmsie-menu .sg-recent-card span {display:block;padding:10px 9px 12px;overflow-wrap:anywhere;color:#302b2a!important;text-shadow:none!important;-webkit-text-stroke:0!important;font:600 14px/1.35 system-ui,sans-serif!important;}
+#sg-recently-added .sg-recent-card:focus-visible {outline:3px solid #926228;outline-offset:2px;}
+@media(min-width:600px){.sg-recent-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}}
+
 body #farmsie-menu #sg-home-collections .farmsie-billboard {background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;text-align:left;}
 body #farmsie-menu #sg-home-collections .farmsie-billboard h3 {font:700 17px/1.35 system-ui,sans-serif!important;color:#29272b!important;margin:0 0 10px;}
 body #farmsie-menu #sg-home-collections .farmsie-billboard p {font:400 13px/1.4 system-ui,sans-serif!important;margin:0 0 12px;}
