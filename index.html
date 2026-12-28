@@ -601,8 +601,49 @@ data-color="rgba(93,64,55,255)">
         let pageReady = false;
         let saveQueue = Promise.resolve();
 
+        // Personal originals and their coloring progress live in their own local database.
+        // Do not mix their IDs or filenames into the public book catalog or analytics.
+        const personalPages = new Map();
+        const personalDBName = 'sacred-grace-personal-pages-v1';
+        const personalOriginalsStore = 'originals';
+        const isPersonalPage = id => typeof id === 'string' && id.startsWith('local-page-');
+        // Fixed artwork subjects, not inferred visitor identities or beliefs.
+        const personalTopics=Object.freeze({
+            unspecified:'Not specified',
+            jesus:'Life of Jesus',mary:'Mary and Marian devotions',saints:'Saints',
+            angels:'Angels and sacred symbols',bible:'Bible stories',scripture:'Scripture and prayer',
+            christmas:'Advent and Christmas',nature:'Flowers and nature',animals:'Animals',
+            patterns:'Patterns and mandalas',people:'People and portraits',fantasy:'Fantasy and imaginative art',
+            other:'Other'
+        });
+        const normalizePersonalTopic=value=>Object.prototype.hasOwnProperty.call(personalTopics,value)?value:'unspecified';
+        const personalInterestFor=id=>normalizePersonalTopic(personalPages.get(id)?.topic);
+        let personalDBPromise = null, activePersonalImageURL = null;
+        function openPersonalDB() {
+            if (!personalDBPromise) {
+                personalDBPromise = new Promise((resolve,reject)=>{
+                    if (!('indexedDB' in window)) return reject(Error('Local browser storage is unavailable.'));
+                    const request=indexedDB.open(personalDBName,1);
+                    request.onupgradeneeded=()=>{
+                        const db=request.result;
+                        if (!db.objectStoreNames.contains(personalOriginalsStore)) db.createObjectStore(personalOriginalsStore);
+                        if (!db.objectStoreNames.contains(progressStoreName)) db.createObjectStore(progressStoreName);
+                    };
+                    request.onsuccess=()=>{
+                        const db=request.result;
+                        db.onversionchange=()=>{db.close();personalDBPromise=null;};
+                        resolve(db);
+                    };
+                    request.onerror=()=>reject(request.error||Error('Could not open local browser storage.'));
+                    request.onblocked=()=>reject(Error('Local storage is busy. Close other Sacred Grace tabs and try again.'));
+                }).catch(error=>{personalDBPromise=null;throw error;});
+            }
+            return personalDBPromise;
+        }
+        const pageDisplayName=id=>isPersonalPage(id)?(personalPages.get(id)?.name||'My coloring page'):(pageDetails[id]?.name||'Coloring page');
         function progressKey(pageNumber) {
             // Changing an image filename starts fresh progress for that image.
+            if(isPersonalPage(pageNumber)) return 'import|'+pageNumber;
             return pageDetails[pageNumber]?.importId ? `import|${pageDetails[pageNumber].importId}` : `${pageNumber}|${Number(pageNumber)>=24 ? 'images/'+pageImages[pageNumber] : pageImages[pageNumber]}`;
         }
 
@@ -632,7 +673,7 @@ data-color="rgba(93,64,55,255)">
                 // Wait for earlier coloring taps to finish saving before restoring.
                 await saveQueue;
                 if (generation !== pageLoadGeneration) return;
-                const db = await openProgressDB();
+                const db = await (isPersonalPage(pageNumber)?openPersonalDB():openProgressDB());
                 const saved = await new Promise((resolve, reject) => {
                     const transaction = db.transaction(progressStoreName, 'readonly');
                     const store=transaction.objectStore(progressStoreName);
@@ -659,6 +700,7 @@ data-color="rgba(93,64,55,255)">
         function autoSaveCurrentPage() {
             if (!pageReady || !boundaryMask) return;
             const key = progressKey(currentPage);
+            const personal = isPersonalPage(currentPage);
             const width = canvas.width;
             const height = canvas.height;
             // Capture before navigating away; chain writes to preserve tap order.
@@ -668,7 +710,7 @@ data-color="rgba(93,64,55,255)">
             saveQueue = saveQueue.catch(() => {}).then(async () => {
                 const [png,layers] = await Promise.all([pngPromise,layerPromise]);
                 if (!png) throw new Error('Could not snapshot canvas');
-                const db = await openProgressDB();
+                const db = await (personal?openPersonalDB():openProgressDB());
                 await new Promise((resolve, reject) => {
                     const transaction = db.transaction(progressStoreName, 'readwrite');
                     transaction.objectStore(progressStoreName).put({ png, width, height, layers }, key);
@@ -699,6 +741,28 @@ data-color="rgba(93,64,55,255)">
             if (pictureAnalyticsQueue.length >= 100) pictureAnalyticsQueue.shift();
             pictureAnalyticsQueue.push({name, data});
             flushPictureAnalytics();
+        }
+        // The personal-page events carry only a selected artwork subject, action,
+        // and export format. Never transmit filenames, IDs, pixels or file URLs.
+        const personalInterestActions=Object.freeze({
+            upload:'Personal page imported',open:'Personal page opened',
+            reopen:'Personal page reopened',start_coloring:'Personal coloring started',
+            export:'Personal download initiated'
+        });
+        function trackPersonalInterest(action,topic,format='none'){
+            if(!Object.prototype.hasOwnProperty.call(personalInterestActions,action))return;
+            // Preserve owner-mode exclusion for the new interest events in both tools.
+            try{if(localStorage.getItem('umami.disabled'))return;}catch{}
+            if(navigator.globalPrivacyControl===true||navigator.doNotTrack==='1')return;
+            const data={
+                interest_category:personalTopics[normalizePersonalTopic(topic)],
+                interest_action:action,
+                export_format:action==='export'&&['png','pdf'].includes(format)?format:'none'
+            };
+            try{trackBehavior(personalInterestActions[action],data);}catch{}
+            // Existing GTM container can forward this one custom event to GA4.
+            // Do not fire a second gtag() event, which could double-count it.
+            try{window.dataLayer=window.dataLayer||[];window.dataLayer.push({event:'sg_personal_interest',...data});}catch{}
         }
         // Editor analytics: only an actually visible editor counts as an open.
         // Paint time is an estimate from committed pigment-changing gestures.
@@ -772,6 +836,7 @@ data-color="rgba(93,64,55,255)">
                 openIfVisible();
             }
             function pageLoaded(id, source) {
+                if(isPersonalPage(id)) {loaded=null;return;}
                 loaded={id,name:pageDetails[id].name,source};
                 openIfVisible();
             }
@@ -780,7 +845,7 @@ data-color="rgba(93,64,55,255)">
                 loaded=null;
             }
             function painted(gesture) {
-                if (!pageReady || !editorVisible() || document.hidden) return;
+                if (!pageReady || isPersonalPage(currentPage) || !editorVisible() || document.hidden) return;
                 openIfVisible();
                 if (!visit) return;
                 const v=visit, end=now();
@@ -799,6 +864,7 @@ data-color="rgba(93,64,55,255)">
                 }
             }
             function exportSnapshot(id, format) {
+                if(isPersonalPage(id)) return {personal:true,topic:personalInterestFor(id),format};
                 const v=visit && visit.id===id ? visit : null;
                 const estimated=measureCoverage();
                 return {picture_id:id,picture_name:pageDetails[id]?.name||'Unknown',format,
@@ -806,6 +872,8 @@ data-color="rgba(93,64,55,255)">
                     ...(estimated===null?{}:{estimated_colored_percent:estimated})};
             }
             function exported(data) {
+                if(!data) return;
+                if(data.personal){trackPersonalInterest('export',data.topic,data.format);return;}
                 emit(data.format==='png'?'Coloring PNG download initiated':'Coloring PDF download initiated',data);
                 if (data.estimated_colored_percent>0) emit('Colored artwork export initiated',data);
             }
@@ -822,6 +890,7 @@ data-color="rgba(93,64,55,255)">
             return {pageLoaded,beforePageChange,painted,exportSnapshot,exported};
         })();
         function trackPictureLoad(num, source) {
+            if(isPersonalPage(num)) return;
             const suffix = source === 'automatic' ? 'automatically loaded' :
                 source === 'direct_link' ? 'opened by link' :
                 source === 'saved_art' ? 'resumed' : 'selected';
@@ -833,7 +902,9 @@ data-color="rgba(93,64,55,255)">
         }
 
         function loadBookPage(num, source, retry = false) {
-            if (!Object.prototype.hasOwnProperty.call(pageImages, num)) return;
+            const personal=isPersonalPage(num);
+            const personalRecord=personal?personalPages.get(num):null;
+            if(personal?!personalRecord:!Object.prototype.hasOwnProperty.call(pageImages,num))return;
             sgBehavior.beforePageChange();
             window.farmsieBeforePageChange?.();
             currentPage = num;
@@ -845,13 +916,19 @@ data-color="rgba(93,64,55,255)">
             const actions = document.getElementById('sg-art-load-actions');
             panel.hidden = false; actions.hidden = true;
             message.textContent = 'Loading picture…';
-            document.getElementById('page-title').innerText = `${pageDetails[num].name} • ${Object.keys(pageImages).map(Number).indexOf(num)+1}/${Object.keys(pageImages).length}`;
+            document.getElementById('page-title').innerText = personal
+                ? `${pageDisplayName(num)} • My page`
+                : `${pageDetails[num].name} • ${Object.keys(pageImages).map(Number).indexOf(num)+1}/${Object.keys(pageImages).length}`;
+            const shareButton=document.getElementById('sg-share-page-link');
+            if(shareButton)shareButton.hidden=personal;
+            const shareStatus=document.getElementById('sg-share-status');
+            if(shareStatus)shareStatus.hidden=true;
             function showLoadError(error) {
                 if (generation !== pageLoadGeneration) return;
                 pageReady = false;
                 panel.hidden = false; actions.hidden = false;
                 message.textContent = 'This picture could not be opened. Please try again or report the problem.';
-                console.warn('Sacred Grace: could not open', pageImages[num], error);
+                console.warn('Sacred Grace: could not open', personal?'personal coloring page':pageImages[num], error);
             }
             document.getElementById('sg-retry-art').onclick = () => loadBookPage(num, source, true);
             document.getElementById('sg-report-art').onclick = () => window.sgOpenFeedback?.('image_problem', true);
@@ -869,12 +946,22 @@ data-color="rgba(93,64,55,255)">
                     if (generation !== pageLoadGeneration) return;
                     panel.hidden = true;
                     pageReady = true;
-                    trackPictureLoad(num, source);
-                    sgBehavior.pageLoaded(num, source);
+                    if(personal){
+                        trackPersonalInterest(source==='personal_upload'?'open':'reopen',personalInterestFor(num));
+                    }else{
+                        trackPictureLoad(num, source);
+                        sgBehavior.pageLoaded(num, source);
+                    }
                 } catch (error) { showLoadError(error); }
             };
             baseImage.onerror = showLoadError;
-            baseImage.src = retry ? pageImages[num] + '?retry=' + Date.now() : pageImages[num];
+            if(activePersonalImageURL){URL.revokeObjectURL(activePersonalImageURL);activePersonalImageURL=null;}
+            if(personal){
+                activePersonalImageURL=URL.createObjectURL(personalRecord.blob);
+                baseImage.src=activePersonalImageURL;
+            }else{
+                baseImage.src=retry?pageImages[num]+'?retry='+Date.now():pageImages[num];
+            }
         }
 
         document.querySelectorAll('.color-btn').forEach(btn => {
@@ -888,7 +975,8 @@ data-color="rgba(93,64,55,255)">
 
         function changePage(direction) {
             const pages=Object.keys(pageImages).map(Number).sort((a,b)=>a-b);
-            const at=pages.indexOf(currentPage);loadBookPage(pages[(at+direction+pages.length)%pages.length], 'navigation');
+            const at=pages.indexOf(currentPage);
+            loadBookPage(at<0?(direction<0?pages.at(-1):pages[0]):pages[(at+direction+pages.length)%pages.length], 'navigation');
         }
 
         function fillRegion(startX, startY, fillColor) {
@@ -976,7 +1064,7 @@ data-color="rgba(93,64,55,255)">
                 const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = url;
-                link.download = `Sacred-Grace-Page-${exportPage}.png`;
+                link.download = isPersonalPage(exportPage)?'Sacred-Grace-My-Coloring-Page.png':`Sacred-Grace-Page-${exportPage}.png`;
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
@@ -990,7 +1078,7 @@ data-color="rgba(93,64,55,255)">
             if (!pageReady) return alert('Wait for the picture to finish loading.');
             try {
                 const analytics = sgBehavior.exportSnapshot(currentPage, 'pdf');
-                FarmsieFiles.download(FarmsieFiles.pdf(canvas), `Sacred-Grace-Page-${currentPage}.pdf`);
+                FarmsieFiles.download(FarmsieFiles.pdf(canvas),isPersonalPage(currentPage)?'Sacred-Grace-My-Coloring-Page.pdf':`Sacred-Grace-Page-${currentPage}.pdf`);
                 sgBehavior.exported(analytics);
             }
             catch { alert('Could not download. Try opening Sacred Grace Coloring in your browser.'); }
@@ -1289,6 +1377,7 @@ data-color="rgba(93,64,55,255)">
   // Only completed, visible pigment changes qualify. Pinch/cancel rolls back first.
   const coloringVisitKey='farmsie-coloring-started-v1';
   let coloringStarted=false,coloringPending=false;
+  let personalColoringStartedGeneration=-1;
   try{coloringStarted=sessionStorage.getItem(coloringVisitKey)==='1';}catch{}
   function sendColoringStarted(){
     if(coloringStarted || !coloringPending || typeof window.umami?.track!=='function')return;
@@ -1301,6 +1390,14 @@ data-color="rgba(93,64,55,255)">
   }
   function trackCompletedColoring(completed){
     if(!completed?.inkChanged || !['brush','pencil','crayon','highlighter','airbrush','bucket'].includes(completed.tool))return;
+    if(isPersonalPage(currentPage)){
+      // First actual pigment-changing stroke per loaded visit, never a pan or twist.
+      if(personalColoringStartedGeneration!==pageLoadGeneration){
+        personalColoringStartedGeneration=pageLoadGeneration;
+        trackPersonalInterest('start_coloring',personalInterestFor(currentPage));
+      }
+      return;
+    }
     sgBehavior.painted(completed);
     coloringPending=true;sendColoringStarted();
   }
@@ -1648,6 +1745,39 @@ data-color="rgba(93,64,55,255)">
         <p id="sg-season-copy">Celebrate the birth of Jesus with your family through faith, prayer, and coloring.</p>
         <button type="button" id="sg-start-coloring">Start Coloring for Free</button>
       </div>
+      <section id="sg-personal-pages" aria-labelledby="sg-personal-title">
+        <h3 id="sg-personal-title">Color your own page</h3>
+        <p>Bring a coloring page from your phone or computer and use all our coloring tools.</p>
+        <label for="sg-personal-topic" class="sg-personal-topic-label">What is your picture about? (optional)</label>
+        <select id="sg-personal-topic">
+          <option value="unspecified">Skip — no topic selected</option>
+          <option value="jesus">Life of Jesus</option>
+          <option value="mary">Mary and Marian devotions</option>
+          <option value="saints">Saints</option>
+          <option value="angels">Angels and sacred symbols</option>
+          <option value="bible">Bible stories</option>
+          <option value="scripture">Scripture and prayer</option>
+          <option value="christmas">Advent and Christmas</option>
+          <option value="nature">Flowers and nature</option>
+          <option value="animals">Animals</option>
+          <option value="patterns">Patterns and mandalas</option>
+          <option value="people">People and portraits</option>
+          <option value="fantasy">Fantasy and imaginative art</option>
+          <option value="other">Other</option>
+        </select>
+        <button type="button" id="sg-personal-drop">
+          <span aria-hidden="true">↥</span><strong>Upload your own coloring page</strong>
+          <small>Choose a picture or drag it here</small>
+        </button>
+        <input type="file" id="sg-personal-file" accept="image/png,image/jpeg,image/webp" hidden>
+        <p class="sg-personal-note">PNG, JPG or WebP · up to 10 MB. Pages and progress stay in this browser; clearing site data removes them.</p>
+        <p class="sg-personal-note">We count selected topics and coloring activity to improve our collections. Your actual picture and filename are not sent to analytics.</p>
+        <p id="sg-personal-status" role="status" aria-live="polite" hidden></p>
+        <div id="sg-personal-saved" hidden>
+          <h4>My coloring pages</h4>
+          <div id="sg-personal-grid"></div>
+        </div>
+      </section>
       <div id="sg-home-collections"></div>
     </section>
 
@@ -2169,7 +2299,7 @@ categoryRow.style.cssText = `
 
             // Try the current picture first, then other saved pages.
             const pages = [
-                currentPage,
+                ...(!isPersonalPage(currentPage)?[currentPage]:[]),
                 ...Object.keys(pageImages)
                     .map(Number)
                     .filter(number => number !== currentPage)
@@ -2343,6 +2473,13 @@ book.pages.forEach((pageNumber, index) => {
         if (event.key === 'Escape') { search.value = ''; updateSearch(); }
     });
 
+    // Allow the editor's More menu to open the same private upload section.
+    window.sgShowPersonalPages=()=>{
+        search.value='';updateSearch();
+        showCategories();menu.hidden=false;
+        document.getElementById('sg-personal-pages').scrollIntoView({block:'start'});
+        document.getElementById('sg-personal-drop').focus({preventScroll:true});
+    };
     // Begin at the category selection screen.
     showCategories();
     if (requestedPage !== null && new URLSearchParams(location.search).get("from") === "history" && Object.prototype.hasOwnProperty.call(pageImages, requestedPage)) menu.hidden = true;
@@ -2353,7 +2490,191 @@ book.pages.forEach((pageNumber, index) => {
 
 <!-- END FARMSIE BOOK LIBRARY -->
 
-<!-- Sacred Grace: photo-upload painting workspace intentionally removed. -->
+<!-- Private coloring-page import: uses the shared book editor, not a second workspace. -->
+<style id="sg-personal-styles">
+#sg-personal-pages {margin:0 auto 18px;max-width:700px;text-align:left;background:#fffaf0;border:1px solid #d8c8a8;border-radius:14px;padding:16px;box-sizing:border-box;scroll-margin-top:12px;}
+body #farmsie-menu #sg-personal-pages h3 {margin:0 0 6px;color:#1e3a5f!important;font:700 22px/1.25 Georgia,serif!important;text-shadow:none!important;}
+body #farmsie-menu #sg-personal-pages p {margin:0 0 12px;font:400 14px/1.45 system-ui,sans-serif!important;color:#514b47!important;text-shadow:none!important;-webkit-text-stroke:0!important;}
+body #farmsie-menu #sg-personal-pages .sg-personal-topic-label {display:block;margin:12px 0 6px;font:600 13px/1.3 system-ui,sans-serif!important;text-shadow:none!important;-webkit-text-stroke:0!important;}
+#sg-personal-topic {width:100%;min-height:44px;box-sizing:border-box;margin:0 0 12px;padding:9px 10px;border:1px solid #d8c8a8;border-radius:8px;background:white;color:#29272b;font:400 16px/1.3 system-ui,sans-serif;text-shadow:none;-webkit-text-stroke:0;}
+#sg-personal-topic:focus-visible {outline:3px solid #b18547;outline-offset:2px;}
+#sg-personal-drop {display:flex;width:100%;flex-direction:column;align-items:center;gap:5px;border:2px dashed #b18547;background:#faf1e0;color:#6b2d38!important;border-radius:12px;padding:16px 8px;cursor:pointer;min-height:90px;font:600 15px/1.3 system-ui,sans-serif;box-sizing:border-box;text-shadow:none!important;-webkit-text-stroke:0!important;}
+#sg-personal-drop span {font:700 24px/1 system-ui,sans-serif;}
+#sg-personal-drop small {font:400 13px/1.4 system-ui,sans-serif;color:#64544d;}
+#sg-personal-drop[data-dragging="true"] {background:#efe0c3;border-color:#6b2d38;}
+#sg-personal-drop:disabled {opacity:.6;cursor:wait;}
+body #farmsie-menu #sg-personal-pages .sg-personal-note {font-size:12px!important;margin:9px 0 0;}
+body #farmsie-menu #sg-personal-status {margin:10px 0 0;font-weight:600!important;}
+body #farmsie-menu #sg-personal-status[data-kind="error"] {color:#9a3030!important;}
+#sg-personal-pages [hidden],#sg-share-page-link[hidden] {display:none!important;}
+#sg-personal-saved h4 {margin:16px 0 8px;font:700 16px/1.3 system-ui,sans-serif;color:#1e3a5f;text-shadow:none;-webkit-text-stroke:0;}
+#sg-personal-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;}
+.sg-personal-card {display:flex;min-width:0;flex-direction:column;gap:6px;padding:6px;background:#fff;border:1px solid #ded0b9;border-radius:10px;}
+.sg-personal-open {width:100%;flex:1;border:0;border-radius:7px;background:#fff;color:#29272b!important;padding:4px;font:600 13px/1.35 system-ui,sans-serif;cursor:pointer;text-shadow:none!important;-webkit-text-stroke:0!important;overflow-wrap:anywhere;}
+.sg-personal-open img {display:block;width:100%;height:112px;object-fit:contain;margin:0 0 6px;background:#fff;border-radius:5px;}
+.sg-personal-open strong,.sg-personal-open small {display:block;}
+.sg-personal-open small {margin:5px 0 0;color:#6b2d38;font:600 12px/1.3 system-ui,sans-serif;}
+.sg-personal-delete {min-height:40px;border:1px solid #d8c8a8;border-radius:7px;background:#fffaf0;color:#6b2d38!important;font:600 12px system-ui,sans-serif;cursor:pointer;text-shadow:none!important;-webkit-text-stroke:0!important;}
+#sg-personal-pages button:focus-visible {outline:3px solid #b18547;outline-offset:2px;}
+</style>
+<script id="sg-personal-script">
+(()=>{
+    'use strict';
+    const menu=document.getElementById('farmsie-menu'),drop=document.getElementById('sg-personal-drop');
+    const input=document.getElementById('sg-personal-file'),list=document.getElementById('sg-personal-grid');
+    const topicSelect=document.getElementById('sg-personal-topic');
+    const savedSection=document.getElementById('sg-personal-saved'),status=document.getElementById('sg-personal-status');
+    const maximumPages=12,maximumBytes=10*1024*1024,maximumSide=1600;
+    const thumbnailURLs=new Set();
+    let busy=false;
+    const say=(message,kind='')=>{status.textContent=message;status.dataset.kind=kind;status.hidden=!message;};
+    function setBusy(value){
+        busy=value;drop.disabled=value;input.disabled=value;topicSelect.disabled=value;
+        list.querySelectorAll('button').forEach(button=>button.disabled=value);
+        drop.setAttribute('aria-busy',String(value));
+    }
+    function requestValue(request){
+        return new Promise((resolve,reject)=>{
+            request.onsuccess=()=>resolve(request.result);
+            request.onerror=()=>reject(request.error||Error('Local storage could not be read.'));
+        });
+    }
+    function transactionDone(transaction){
+        return new Promise((resolve,reject)=>{
+            transaction.oncomplete=resolve;
+            transaction.onerror=()=>reject(transaction.error||Error('Local storage could not be updated.'));
+            transaction.onabort=()=>reject(transaction.error||Error('Local storage update was interrupted.'));
+        });
+    }
+    async function readPersonalPages(){
+        const db=await openPersonalDB(),tx=db.transaction(personalOriginalsStore,'readonly');
+        const rows=await requestValue(tx.objectStore(personalOriginalsStore).getAll());
+        personalPages.clear();
+        for(const row of rows){
+            if(row&&isPersonalPage(row.id)&&row.blob instanceof Blob)personalPages.set(row.id,row);
+        }
+    }
+    async function saveOriginal(record){
+        const db=await openPersonalDB(),tx=db.transaction(personalOriginalsStore,'readwrite');
+        const done=transactionDone(tx);
+        tx.objectStore(personalOriginalsStore).add(record,record.id);
+        await done;
+        personalPages.set(record.id,record);
+    }
+    function openPage(id,source='personal_resume'){
+        if(!personalPages.has(id))return;
+        loadBookPage(id,source);
+        menu.hidden=true;
+    }
+    async function deletePage(id){
+        const record=personalPages.get(id);
+        if(busy||!record||!confirm('Remove "'+record.name+'" and its saved colors from this browser?'))return;
+        setBusy(true);say('');
+        try{
+            // Stop further writes from this page, then atomically delete its
+            // original and progress after all earlier paint saves complete.
+            if(currentPage===id)loadBookPage(Number(Object.keys(pageImages)[0]),'automatic');
+            await saveQueue;
+            const db=await openPersonalDB(),tx=db.transaction([personalOriginalsStore,progressStoreName],'readwrite');
+            const done=transactionDone(tx);
+            tx.objectStore(personalOriginalsStore).delete(id);
+            tx.objectStore(progressStoreName).delete(progressKey(id));
+            await done;
+            personalPages.delete(id);renderPersonalPages();
+            say('Page removed from this browser.');
+        }catch(error){say('Could not remove the page. Please try again.','error');}
+        finally{setBusy(false);}
+    }
+    function renderPersonalPages(){
+        for(const url of thumbnailURLs)URL.revokeObjectURL(url);
+        thumbnailURLs.clear();list.replaceChildren();
+        const rows=[...personalPages.values()].sort((a,b)=>b.addedAt-a.addedAt);
+        savedSection.hidden=!rows.length;
+        for(const row of rows){
+            const card=document.createElement('article');card.className='sg-personal-card';
+            const open=document.createElement('button');open.type='button';open.className='sg-personal-open';
+            const img=document.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';
+            const url=URL.createObjectURL(row.thumbnail instanceof Blob?row.thumbnail:row.blob);
+            thumbnailURLs.add(url);img.src=url;
+            const title=document.createElement('strong');title.textContent=row.name;
+            const action=document.createElement('small');action.textContent='Open to color';
+            open.append(img,title,action);open.onclick=()=>{if(!busy)openPage(row.id);};
+            const remove=document.createElement('button');remove.type='button';remove.className='sg-personal-delete';
+            remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+row.name);
+            remove.onclick=()=>deletePage(row.id);
+            open.disabled=busy;remove.disabled=busy;
+            card.append(open,remove);list.appendChild(card);
+        }
+    }
+    async function checkImage(file){
+        if(!file||!file.size)throw Error('Choose a PNG, JPG or WebP image.');
+        if(file.size>maximumBytes)throw Error('This picture is larger than 10 MB. Choose a smaller file.');
+        const b=new Uint8Array(await file.slice(0,12).arrayBuffer());
+        const png=[137,80,78,71,13,10,26,10].every((value,i)=>b[i]===value);
+        const jpg=b[0]===255&&b[1]===216&&b[2]===255;
+        const webp=b.length>=12&&String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WEBP';
+        if(!png&&!jpg&&!webp)throw Error('Please choose a PNG, JPG or WebP picture.');
+    }
+    function canvasBlob(surface,type,quality){
+        return new Promise((resolve,reject)=>{
+            surface.toBlob(blob=>blob?resolve(blob):reject(Error('Could not prepare this image.')),type,quality);
+        });
+    }
+    async function prepareImage(file){
+        await checkImage(file);
+        const url=URL.createObjectURL(file);
+        try{
+            const img=new Image();
+            await new Promise((resolve,reject)=>{
+                img.onload=resolve;img.onerror=()=>reject(Error('This picture cannot be opened. Try another image.'));img.src=url;
+            });
+            const w=img.naturalWidth,h=img.naturalHeight;
+            if(!w||!h||w*h>40000000)throw Error('The image dimensions are too large. Please resize the original and try again.');
+            const ratio=Math.min(1,maximumSide/Math.max(w,h));
+            const surface=document.createElement('canvas');
+            surface.width=Math.max(1,Math.round(w*ratio));surface.height=Math.max(1,Math.round(h*ratio));
+            const c=surface.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,surface.width,surface.height);c.drawImage(img,0,0,surface.width,surface.height);
+            const blob=await canvasBlob(surface,'image/png');
+            const thumb=document.createElement('canvas'),thumbRatio=Math.min(1,240/Math.max(surface.width,surface.height));
+            thumb.width=Math.max(1,Math.round(surface.width*thumbRatio));thumb.height=Math.max(1,Math.round(surface.height*thumbRatio));
+            thumb.getContext('2d').drawImage(surface,0,0,thumb.width,thumb.height);
+            const thumbnail=await canvasBlob(thumb,'image/jpeg',.85);
+            // Re-encoding on the device removes source metadata, and flattens
+            // transparent backgrounds to white so outline protection works.
+            return {blob,thumbnail,width:surface.width,height:surface.height};
+        }finally{URL.revokeObjectURL(url);}
+    }
+    async function importPage(file){
+        if(busy||!file)return;
+        const topic=normalizePersonalTopic(topicSelect.value);
+        setBusy(true);say('Preparing your picture…');
+        try{
+            await readPersonalPages();
+            if(personalPages.size>=maximumPages)throw Error('You have 12 personal pages saved. Remove one before adding another.');
+            const image=await prepareImage(file);
+            const id='local-page-'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+            const name=String(file.name||'My coloring page').replace(/\.[^.]+$/,'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,80)||'My coloring page';
+            const row={id,name,topic,addedAt:Date.now(),...image};
+            await saveOriginal(row);
+            trackPersonalInterest('upload',topic);
+            topicSelect.value='unspecified';
+            renderPersonalPages();
+            say('Picture saved in this browser.');
+            openPage(id,'personal_upload');
+        }catch(error){
+            say(error?.name==='QuotaExceededError'?'Browser storage is full. Remove an old personal page and try again.':(error?.message||'Could not add your picture. Please try again.'),'error');
+        }finally{input.value='';setBusy(false);}
+    }
+    drop.onclick=()=>{if(!busy)input.click();};
+    input.onchange=()=>importPage(input.files?.[0]);
+    drop.addEventListener('dragover',event=>{event.preventDefault();if(!busy){drop.dataset.dragging='true';if(event.dataTransfer)event.dataTransfer.dropEffect='copy';}});
+    drop.addEventListener('dragleave',()=>delete drop.dataset.dragging);
+    drop.addEventListener('drop',event=>{event.preventDefault();delete drop.dataset.dragging;if(event.dataTransfer?.files?.length)importPage(event.dataTransfer.files[0]);});
+    // Fetch local originals without touching the published catalog.
+    setBusy(true);
+    readPersonalPages().then(renderPersonalPages).catch(()=>say('Personal-page storage is unavailable. You can try again or check your browser settings.','error')).finally(()=>setBusy(false));
+})();
+</script>
 
 
 <!-- Sacred Grace: unused language panel and photo-import exports removed. -->
@@ -2970,12 +3291,16 @@ body #farmsie-tools #palette-container .color-btn {min-height:32px;width:32px;he
  const share=document.createElement('button');share.type='button';share.id='sg-share-page-link';share.textContent='🔗 Share Page';share.title='Share a link to this coloring page';
  const status=document.createElement('p');status.id='sg-share-status';status.setAttribute('role','status');status.hidden=true;
  share.onclick=async()=>{
+  if(isPersonalPage(currentPage)){status.textContent='Personal pages stay on this device. Save PNG or PDF to share a copy.';status.hidden=false;return;}
   const url=new URL(window.location.pathname,window.location.origin);url.searchParams.set('page',String(currentPage));
   const title=pageDetails[currentPage]?.name||'Sacred Grace Coloring';status.hidden=true;
   if(typeof navigator.share==='function'){try{await navigator.share({title:title+' | Sacred Grace Coloring',text:'Color this page at Sacred Grace Coloring',url:url.href});return;}catch(e){if(e.name==='AbortError')return;}}
   try{await navigator.clipboard.writeText(url.href);status.textContent='Coloring page link copied!';status.hidden=false;}catch{window.prompt('Copy this coloring page link:',url.href);}
  };
  more.content.querySelector('#farmsie-export-controls').append(share,status);
+ const personalButton=document.createElement('button');personalButton.type='button';personalButton.id='sg-editor-personal';personalButton.textContent='↥ My coloring pages';
+ personalButton.onclick=()=>{more.d.open=false;window.sgShowPersonalPages?.();};
+ more.content.querySelector('#farmsie-export-controls').append(personalButton);
  const support=document.createElement('a');support.id='sg-editor-support';support.href='https://www.paypal.com/ncp/payment/W28CSPE8RSUQA';support.target='_blank';support.rel='noopener noreferrer';support.textContent='♡ Support Sacred Grace';support.dataset.umamiEvent='PayPal support clicked';support.dataset.umamiEventPlacement='editor-more';support.dataset.umamiEventAmount='custom';
  more.content.querySelector('#farmsie-export-controls').append(support);
 
