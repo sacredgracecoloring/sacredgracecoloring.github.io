@@ -2,11 +2,54 @@
 <html lang="en">
 <head>
  <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
- <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TXJRXKH8"></script>
-<script>
+<script id="sg-auth-analytics-privacy">
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
+  (() => {
+    // Supabase may return credentials in fragments (or a code in a query).
+    // Keep both analytics scripts off any auth landing URL until it is safe.
+    const authKeys=['access_token','refresh_token','provider_token','provider_refresh_token','token_hash','code','error','error_code','error_description','expires_at','expires_in','token_type'];
+    const hasAuth=parameters=>authKeys.some(key=>parameters.has(key));
+    const originalHash=new URLSearchParams(location.hash.slice(1));
+    const originalQuery=new URLSearchParams(location.search);
+    const callback=hasAuth(originalHash)||hasAuth(originalQuery);
+    const recovery=callback&&(originalHash.get('type')==='recovery'||originalQuery.get('type')==='recovery');
+    const failed=callback&&[originalHash,originalQuery].some(params=>params.has('error')||params.has('error_code')||params.has('error_description'));
+    // Only non-sensitive status flags are shared with the account dialog.
+    window.sgAuthLanding=Object.freeze({callback,recovery,failed});
+    let started=false;
+    window.sgStartSafeAnalytics=()=>{
+      if(started||hasAuth(new URLSearchParams(location.hash.slice(1)))||hasAuth(new URLSearchParams(location.search)))return;
+      started=true;
+      const google=document.createElement('script');
+      google.async=true;
+      google.src='https://www.googletagmanager.com/gtm.js?id=GTM-TXJRXKH8';
+      document.head.append(google);
+      const umami=document.createElement('script');
+      umami.async=true;
+      umami.src='https://cloud.umami.is/script.js';
+      umami.setAttribute('data-website-id','717b10e6-44eb-4489-9562-24b593f53ab1');
+      umami.setAttribute('data-exclude-hash','true');
+      umami.addEventListener('load',()=>window.dispatchEvent(new Event('sg-umami-ready')));
+      document.head.append(umami);
+    };
+    window.sgFinishAuthLanding=()=>{
+      if(!callback)return;
+      // Run only after Supabase has initialized and handled the returned link.
+      // Preserve ordinary query parameters (such as ?page=24) and unrelated hashes.
+      try{
+        const clean=new URL(location.href);
+        if(hasAuth(new URLSearchParams(clean.hash.slice(1))))clean.hash='';
+        if(hasAuth(clean.searchParams)){
+          authKeys.forEach(key=>clean.searchParams.delete(key));
+          clean.searchParams.delete('type');
+        }
+        history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);
+      }catch(_){return;}
+      window.sgStartSafeAnalytics();
+    };
+  })();
 </script>
  <link rel="canonical" href="https://sacredgracecoloring.com/">
  <meta name="google-site-verification" content="ctOy4mEu1oot_-iMYmtmEPTp87kye-_mA2JPB5E4UM4" />
@@ -77,8 +120,7 @@ if(typeof module!=='undefined')module.exports=FarmsieLayerStack;
   window.addEventListener('hashchange', function () { applyOwnerCommand(true); });
 })();
     </script>
-    <script defer src="https://cloud.umami.is/script.js"
-      data-website-id="717b10e6-44eb-4489-9562-24b593f53ab1"></script>
+    <script>if(!window.sgAuthLanding.callback)window.sgStartSafeAnalytics();</script>
 
     <style>
 
@@ -760,7 +802,7 @@ data-color="rgba(93,64,55,255)">
                 catch (error) { console.warn('Could not record picture analytics', error); }
             }
         }
-        document.querySelector('script[src*="cloud.umami.is/script.js"]')?.addEventListener('load', flushPictureAnalytics);
+        window.addEventListener('sg-umami-ready',flushPictureAnalytics);
         function trackBehavior(name, data) {
             // Use the existing Umami instance and queue; no additional tracker.
             // Limit the queue when analytics is blocked or offline.
@@ -1441,7 +1483,7 @@ data-color="rgba(93,64,55,255)">
     sgBehavior.painted(completed);
     coloringPending=true;sendColoringStarted();
   }
-  document.querySelector('script[src*="cloud.umami.is/script.js"]')?.addEventListener('load',sendColoringStarted);
+  window.addEventListener('sg-umami-ready',sendColoringStarted);
 
   // Bucket uses the immutable art boundary, not the painted black pixels.
   // Grow only through matching pigment; extend into the boundary fringe without
@@ -3602,7 +3644,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
   'use strict';
   const URL = 'https://avblqctnqrmxuqmingec.supabase.co';
   const KEY = 'sb_publishable_NZCLotwV1pHL0Wx9R_v34g_9uG6ftRl';
-  const RETURN_URL = 'https://sacredgracecoloring.github.io/';
+  const RETURN_URL = 'https://sacredgracecoloring.com/';
   const $ = id => document.getElementById(id);
   const dialog = $('sg-account-dialog'), form = $('sg-ac-form'), profileForm = $('sg-ac-profile');
   const buttons = [];
@@ -3708,10 +3750,16 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
         if(event==='PASSWORD_RECOVERY'){setTimeout(showRecovery,0);}
         if(event==='SIGNED_OUT'){recovery=false;setBusy(false);if(dialog.open)setMode('login');}
       });
-      const {data,error}=await client.auth.getSession();if(error)throw error;applySession(data.session);
-      const hash=new URLSearchParams(location.hash.slice(1));
-      if(hash.get('type')==='recovery'&&session)showRecovery();
-      if(hash.get('error_description')){if(!dialog.open)dialog.showModal();message(hash.get('error_description'),true);}
+      const {data,error}=await client.auth.getSession();
+      if(error && !window.sgAuthLanding?.failed)throw error;
+      applySession(data?.session||null);
+      if(window.sgAuthLanding?.recovery&&session)showRecovery();
+      if(window.sgAuthLanding?.failed){
+        if(!dialog.open)dialog.showModal();
+        setMode('login');
+        message('This sign-in or verification link is no longer valid. Please try signing in again or request a fresh link.',true);
+      }
+      window.sgFinishAuthLanding?.();
     })().catch(error=>{initPromise=null;throw error;});
     return initPromise;
   }
