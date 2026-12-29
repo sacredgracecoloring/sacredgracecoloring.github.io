@@ -440,6 +440,19 @@ data-color="rgba(93,64,55,255)">
     </section>
     <style id="sg-member-print-style">
       #sg-print-membership-notice {display:none;}
+      /* Guest-only protection for artwork: no touch callouts or image drag.
+         Gallery buttons still receive taps; canvas drawing and pinch/zoom are unchanged. */
+      body:not([data-sg-download-member="true"]) :is(#coloring-canvas,#sg-season-art,.farmsie-picture-card,.sg-recent-card,.sg-saved-preview,.sg-personal-open) {
+        -webkit-touch-callout:none;
+        -webkit-user-select:none;
+        user-select:none;
+        -webkit-user-drag:none;
+      }
+      body:not([data-sg-download-member="true"]) :is(#sg-season-art,.farmsie-picture-card,.sg-recent-card,.sg-saved-preview,.sg-personal-open) img {
+        -webkit-touch-callout:none;
+        -webkit-user-drag:none;
+        pointer-events:none;
+      }
       @media print {
         body:not([data-sg-download-member="true"]) > :not(#sg-print-membership-notice) {display:none!important;}
         body:not([data-sg-download-member="true"]) {background:white!important;color:black!important;display:block!important;position:static!important;height:auto!important;overflow:visible!important;}
@@ -3722,7 +3735,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
       try {
         if(!localStorage.getItem('umami.disabled') && navigator.globalPrivacyControl!==true && navigator.doNotTrack!=='1'){
           // Only the requested file format is recorded; never send account details or personal artwork.
-          trackBehavior('Download membership prompt shown',{format:format==='pdf'?'pdf':'png'});
+          trackBehavior('Download membership prompt shown',{format:['pdf','png','print'].includes(format)?format:'png'});
         }
       }catch(_){}
       return false;
@@ -3777,6 +3790,20 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
   $('sg-ac-signout').onclick=async()=>{if(busy||!client)return;setBusy(true);try{const {error}=await client.auth.signOut();if(error)throw error;applySession(null);recovery=false;setMode('login');message('You have signed out.');}catch(error){message(error.message,true);}finally{setBusy(false);}};
   window.sgForumAccount = {client:async()=>{await init();return client;},open:openAccount,requireDownloadAccess};
   updateDownloadAccess();
+  // Suppress artwork-specific save-image/context-menu shortcuts for guests.
+  // Do not trap normal touch gestures or context menus on account inputs, links, or other text.
+  const protectedArtwork='#coloring-canvas,#sg-season-art,.farmsie-picture-card,.sg-recent-card,.sg-saved-preview,.sg-personal-open';
+  function blockGuestArtworkMenu(event){
+    if(!hasDownloadAccess() && event.target?.closest?.(protectedArtwork))event.preventDefault();
+  }
+  document.addEventListener('contextmenu',blockGuestArtworkMenu,true);
+  document.addEventListener('dragstart',blockGuestArtworkMenu,true);
+  document.addEventListener('keydown',event=>{
+    if(hasDownloadAccess() || !(event.ctrlKey||event.metaKey) || event.altKey || event.shiftKey || event.key?.toLowerCase()!=='p')return;
+    event.preventDefault();
+    requireDownloadAccess('print');
+  },true);
+  // Browser menu printing still uses the guest-only print stylesheet above.
   // Restore a saved session and process confirmation/recovery links without blocking the coloring app.
   init().catch(error=>{if(dialog.open)message(error.message,true);});
 })();
