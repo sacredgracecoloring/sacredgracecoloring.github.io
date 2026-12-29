@@ -431,9 +431,21 @@ data-color="rgba(93,64,55,255)">
     </div>
 
     <footer>
-        <button class="action-btn" id="save-picture-btn">⬇ Save PNG</button><button class="action-btn" id="save-page-pdf">📄 Save PDF</button>
+        <button class="action-btn" id="save-picture-btn" type="button" title="Free account required to download">🔒 Save PNG</button><button class="action-btn" id="save-page-pdf" type="button" title="Free account required to download or print">🔒 Save PDF</button>
         <p id="art-export-status" role="status" style="font:13px system-ui;color:white;margin:4px"></p>
     </footer>
+    <section id="sg-print-membership-notice" aria-hidden="true">
+      <h1>Sacred Grace Coloring Club</h1>
+      <p>Join our free Coloring Club or sign in at sacredgracecoloring.com to download and print coloring pages. Coloring online is free for everyone.</p>
+    </section>
+    <style id="sg-member-print-style">
+      #sg-print-membership-notice {display:none;}
+      @media print {
+        body:not([data-sg-download-member="true"]) > :not(#sg-print-membership-notice) {display:none!important;}
+        body:not([data-sg-download-member="true"]) {background:white!important;color:black!important;display:block!important;position:static!important;height:auto!important;overflow:visible!important;}
+        body:not([data-sg-download-member="true"]) #sg-print-membership-notice {display:block!important;padding:20mm;font:16px/1.5 system-ui,sans-serif;}
+      }
+    </style>
 
     <script>
         const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -1048,7 +1060,18 @@ data-color="rgba(93,64,55,255)">
         });
 
         // Export only the current coloring page, not the surrounding app interface.
-        document.getElementById('save-picture-btn').addEventListener('click', () => {
+        // Fail closed if the membership service has not loaded. Coloring and local autosave stay unrestricted.
+        async function memberMayExport(format) {
+            if (!window.sgForumAccount?.requireDownloadAccess) {
+                alert('The membership service is still loading. Please try again.');
+                return false;
+            }
+            return window.sgForumAccount.requireDownloadAccess(format);
+        }
+        document.getElementById('save-picture-btn').addEventListener('click', async () => {
+            const requestedPage = currentPage, requestedGeneration = pageLoadGeneration;
+            if (!(await memberMayExport('png'))) return;
+            if (currentPage !== requestedPage || pageLoadGeneration !== requestedGeneration) return;
             if (!pageReady || !canvas.width || !canvas.height || !boundaryMask) {
                 alert('The coloring page is still loading. Please try again.');
                 return;
@@ -1075,7 +1098,10 @@ data-color="rgba(93,64,55,255)">
             }, 'image/png');
         });
 
-        document.getElementById('save-page-pdf').onclick = () => {
+        document.getElementById('save-page-pdf').onclick = async () => {
+            const requestedPage = currentPage, requestedGeneration = pageLoadGeneration;
+            if (!(await memberMayExport('pdf'))) return;
+            if (currentPage !== requestedPage || pageLoadGeneration !== requestedGeneration) return;
             if (!pageReady) return alert('Wait for the picture to finish loading.');
             try {
                 const analytics = sgBehavior.exportSnapshot(currentPage, 'pdf');
@@ -1793,7 +1819,7 @@ data-color="rgba(93,64,55,255)">
       </div>
       <a class="sg-join-button sg-join-link" data-join-location="gallery" href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer">Get Your Free Coloring Pack</a>
       <a class="sg-printables-link" data-umami-event="Explore printable coloring pages" data-umami-event-destination="Payhip" href="https://payhip.com/SacredGraceColoring" target="_blank" rel="noopener noreferrer">Explore Printable Coloring Pages ↗</a>
-      <p class="sg-join-note">Free to join · No account needed to color or print</p>
+      <p class="sg-join-note">Free to color online · Free member account required to download or print</p>
     </section>
     <!-- Optional support: all coloring pages and downloads remain free. -->
     <section id="sg-support-panel" aria-labelledby="sg-support-title">
@@ -1805,7 +1831,7 @@ data-color="rgba(93,64,55,255)">
       <p>If Sacred Grace has made a difference in your life, help us offer that same moment of peace to someone else.</p>
       <a class="sg-support-primary" href="https://www.paypal.com/ncp/payment/W28CSPE8RSUQA" target="_blank" rel="noopener noreferrer" data-umami-event="PayPal support clicked" data-umami-event-placement="gallery" data-umami-event-amount="custom">♡ Support Our Mission</a>
       <p class="sg-support-suggestions">Suggested contributions: $3, $5, or $10. Choose your own amount at checkout.</p>
-      <p class="sg-support-note">Always free to color and download. Always optional to support. · One-time contributions via PayPal.</p>
+      <p class="sg-support-note">Always free to color online. Downloads and printing are free for members. Support is always optional. · One-time contributions via PayPal.</p>
     </section>
     <!-- Line Art Rescue: private, manually reviewed artwork cleanup requests. -->
     <section id="sg-line-art-rescue" aria-labelledby="sg-rescue-title">
@@ -3532,7 +3558,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
   <div class="sg-ac-inner">
     <div class="sg-ac-top"><span class="sg-ac-brand">✝ Sacred Grace Coloring Club</span><button type="button" id="sg-ac-close" aria-label="Close member window">✕</button></div>
     <h2 id="sg-ac-title">Welcome back</h2>
-    <p id="sg-ac-intro">A free account for faith, art and fellowship. No account is needed to color or print.</p>
+    <p id="sg-ac-intro">Color online for free. Join the Coloring Club to download and print your favorite coloring pages.</p>
     <div class="sg-ac-switch" id="sg-ac-tabs"><button type="button" data-sg-mode="login" aria-pressed="true">Sign In</button><button type="button" data-sg-mode="signup" aria-pressed="false">Join Club</button></div>
     <form id="sg-ac-form">
       <div id="sg-ac-name-wrap" hidden><label for="sg-ac-name">Public display name</label><input id="sg-ac-name" autocomplete="nickname" maxlength="60" placeholder="Choose a nickname"><small>Visible to other visitors. Do not enter private information.</small></div>
@@ -3600,7 +3626,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
     $('sg-ac-password').autocomplete=signup||reset?'new-password':'current-password';
     $('sg-ac-forgot').hidden=next!=='login'; $('sg-ac-back').hidden=!forgot;
     $('sg-ac-title').textContent=({login:'Welcome back',signup:'Join the Coloring Club',forgot:'Reset your password',reset:'Choose a new password',profile:'Your member profile'})[next];
-    $('sg-ac-intro').textContent=member?'Make Sacred Grace your own.':reset?'Enter a new password of at least 8 characters.':forgot?'Enter your account email to request a recovery link.':'A free account for faith, art and fellowship. No account is needed to color or print.';
+    $('sg-ac-intro').textContent=member?'Make Sacred Grace your own.':reset?'Enter a new password of at least 8 characters.':forgot?'Enter your account email to request a recovery link.':'Color online for free. Join the Coloring Club to download and print your favorite coloring pages.';
     $('sg-ac-submit').textContent=({login:'Sign In',signup:'Create Free Account',forgot:'Send Reset Link',reset:'Save New Password',profile:''})[next];
     dialog.querySelectorAll('[data-sg-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sgMode===next)));
     $('sg-ac-password').value='';
@@ -3625,7 +3651,17 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
     const url=globalThis.URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,256,256);const size=Math.min(img.naturalWidth,img.naturalHeight);x.drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,256,256);const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.84));if(!blob||blob.size>262144)throw new Error('Could not prepare your picture.');return blob;}finally{globalThis.URL.revokeObjectURL(url);}
   }
   $('sg-ac-avatar-upload').onclick=async()=>{if(busy||avatarPending||!session||!profileExists||recovery)return;const uid=session.user.id;const file=$('sg-ac-avatar-file').files[0];avatarPending=true;setBusy(true);message('Preparing picture…');try{const blob=await avatarBlob(file);if(session?.user.id!==uid)throw new Error('Please sign in again.');const {error}=await client.storage.from('member-avatars').upload(uid+'/avatar.jpg',blob,{contentType:'image/jpeg',upsert:false});if(error)throw error;$('sg-ac-avatar-file').value='';await loadAvatar(uid,false);message('Profile picture submitted for review.');}catch(e){message(e.message||'Could not upload picture.',true);}finally{avatarPending=false;setBusy(false);}};
-  function applySession(next){if(session?.user?.id!==next?.user?.id){revision++;profileReady=false;profileExists=false;profileForm.reset();clearAvatar();$('sg-ac-member-email').textContent='';}session=next;updateButtons();setTimeout(()=>window.dispatchEvent(new Event('sg-account-changed')),0);}
+  function hasDownloadAccess(){return Boolean(session?.user?.id && session?.access_token && !recovery);}
+  function updateDownloadAccess(){
+    const allowed=hasDownloadAccess();
+    document.body.dataset.sgDownloadMember=String(allowed);
+    const png=$('save-picture-btn'), pdf=$('save-page-pdf');
+    png.textContent=allowed?'⬇ Save PNG':'🔒 Save PNG';
+    pdf.textContent=allowed?'📄 Save PDF':'🔒 Save PDF';
+    png.title=allowed?'Download PNG':'Free account required to download';
+    pdf.title=allowed?'Download printable PDF':'Free account required to download or print';
+  }
+  function applySession(next){if(session?.user?.id!==next?.user?.id){revision++;profileReady=false;profileExists=false;profileForm.reset();clearAvatar();$('sg-ac-member-email').textContent='';}session=next;updateButtons();updateDownloadAccess();setTimeout(()=>window.dispatchEvent(new Event('sg-account-changed')),0);}
   async function loadProfile(){
     if(!session || recovery) return;
     const uid=session.user.id, rev=++revision;
@@ -3644,7 +3680,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
     finally {if(rev===revision)setBusy(false);}
   }
   function showSignedIn(){setMode('profile');return loadProfile();}
-  function showRecovery(){recovery=true;setMode('reset');if(!dialog.open)dialog.showModal();}
+  function showRecovery(){recovery=true;updateDownloadAccess();setMode('reset');if(!dialog.open)dialog.showModal();}
   async function init(){
     if(initPromise)return initPromise;
     initPromise=(async()=>{
@@ -3653,9 +3689,10 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
       });}
       client=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
       client.auth.onAuthStateChange((event,next)=>{
+        if(event==='PASSWORD_RECOVERY')recovery=true;
         applySession(next);
         // Do not call Supabase APIs inside the auth callback itself.
-        if(event==='PASSWORD_RECOVERY'){recovery=true;setTimeout(showRecovery,0);}
+        if(event==='PASSWORD_RECOVERY'){setTimeout(showRecovery,0);}
         if(event==='SIGNED_OUT'){recovery=false;setBusy(false);if(dialog.open)setMode('login');}
       });
       const {data,error}=await client.auth.getSession();if(error)throw error;applySession(data.session);
@@ -3671,6 +3708,29 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
     setBusy(true);message('Connecting…');
     try{await init();if(recovery){showRecovery();setBusy(false);}else if(session){await showSignedIn();}else{setMode('login');setBusy(false);}}
     catch(error){setBusy(false);message(error.message,true);}
+  }
+  async function requireDownloadAccess(format){
+    try {
+      await init();
+      const {data,error}=await client.auth.getSession();
+      if(error)throw error;
+      if(session?.access_token!==data.session?.access_token || session?.user?.id!==data.session?.user?.id)applySession(data.session);
+      if(hasDownloadAccess())return true;
+      if(recovery){showRecovery();return false;}
+      if(!dialog.open && !busy){setMode('signup');dialog.showModal();}
+      else if(!dialog.open){dialog.showModal();}
+      try {
+        if(!localStorage.getItem('umami.disabled') && navigator.globalPrivacyControl!==true && navigator.doNotTrack!=='1'){
+          // Only the requested file format is recorded; never send account details or personal artwork.
+          trackBehavior('Download membership prompt shown',{format:format==='pdf'?'pdf':'png'});
+        }
+      }catch(_){}
+      return false;
+    } catch(error) {
+      if(!dialog.open){setMode('signup');dialog.showModal();}
+      if(!busy)message('Could not connect to membership. Please try again. Coloring online is still available.',true);
+      return false;
+    }
   }
   $('sg-ac-close').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{$('sg-ac-password').value='';});
@@ -3697,7 +3757,7 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
       }else if(action==='reset'){
         if(!recovery||!session)throw new Error('Open a valid password recovery link first.');
         result=await client.auth.updateUser({password});if(result.error)throw result.error;
-        recovery=false;await showSignedIn();message('Your password has been updated.');
+        recovery=false;updateDownloadAccess();await showSignedIn();message('Your password has been updated.');
       }
     }catch(error){message(error.message||'Membership request failed.',true);}
     finally{$('sg-ac-password').value='';setBusy(false);}
@@ -3715,7 +3775,8 @@ body .sg-account-open .sg-avatar-photo{width:24px;height:24px;vertical-align:mid
     }catch(error){message(error.message||'Could not save profile.',true);}finally{setBusy(false);}
   });
   $('sg-ac-signout').onclick=async()=>{if(busy||!client)return;setBusy(true);try{const {error}=await client.auth.signOut();if(error)throw error;applySession(null);recovery=false;setMode('login');message('You have signed out.');}catch(error){message(error.message,true);}finally{setBusy(false);}};
-  window.sgForumAccount = {client:async()=>{await init();return client;},open:openAccount};
+  window.sgForumAccount = {client:async()=>{await init();return client;},open:openAccount,requireDownloadAccess};
+  updateDownloadAccess();
   // Restore a saved session and process confirmation/recovery links without blocking the coloring app.
   init().catch(error=>{if(dialog.open)message(error.message,true);});
 })();
