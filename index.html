@@ -905,7 +905,7 @@ data-color="rgba(93,64,55,255)">
             }
             function pageLoaded(id, source) {
                 if(isPersonalPage(id)) {loaded=null;return;}
-                loaded={id,name:pageDetails[id].name,source};
+                loaded={id,name:pageDetails[id].name,source:source==='automatic'?'default_editor':source};
                 openIfVisible();
             }
             function beforePageChange() {
@@ -958,9 +958,11 @@ data-color="rgba(93,64,55,255)">
             return {pageLoaded,beforePageChange,painted,exportSnapshot,exported};
         })();
         function trackPictureLoad(num, source) {
-            if(isPersonalPage(num)) return;
-            const suffix = source === 'automatic' ? 'automatically loaded' :
-                source === 'direct_link' ? 'opened by link' :
+            // The default editor is preloaded behind the gallery. Do not count
+            // that technical load as visitor interest, including automatic fallbacks.
+            // sgBehavior still records actual editor opens, strokes, and exports.
+            if(source === 'automatic' || isPersonalPage(num)) return;
+            const suffix = source === 'direct_link' ? 'opened by link' :
                 source === 'saved_art' ? 'resumed' : 'selected';
             pictureAnalyticsQueue.push({
                 name: `Picture ${num} ${suffix}`,
