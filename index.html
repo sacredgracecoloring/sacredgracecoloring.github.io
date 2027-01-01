@@ -807,7 +807,7 @@ data-color="rgba(93,64,55,255)">
             }
         }
 
-        function autoSaveCurrentPage() {
+        function autoSaveCurrentPage(onSaved) {
             if (!pageReady || !boundaryMask) return;
             const key = progressKey(currentPage);
             const personal = isPersonalPage(currentPage);
@@ -828,6 +828,7 @@ data-color="rgba(93,64,55,255)">
                     transaction.onerror = () => reject(transaction.error);
                     transaction.onabort = () => reject(transaction.error);
                 });
+                try { onSaved?.(); } catch (_) { /* Analytics must never affect saves. */ }
             }).catch(error => {
                 console.warn('Farmsie: automatic save unavailable:', error);
                 window.dispatchEvent(new CustomEvent('farmsie-save-error',{detail:'Could not save on this device. Export PNG to keep a copy.'}));
@@ -886,7 +887,7 @@ data-color="rgba(93,64,55,255)">
             const payload = v => ({picture_id:v.id, picture_name:v.name, source:v.source});
             function openIfVisible() {
                 if (!loaded || !pageReady || !editorVisible() || document.hidden || visit) return;
-                visit = {...loaded, started:false, total:0, reported:0, lastEnd:null,
+                visit = {...loaded, started:false, saved:false, reached30:false, total:0, reported:0, lastEnd:null,
                     coverage:null, coveragePending:false, milestone:false};
                 emit('Coloring page opened', payload(visit));
             }
@@ -967,11 +968,21 @@ data-color="rgba(93,64,55,255)">
                 if (v.lastEnd!==null) v.total+=Math.min(gapLimit,Math.max(0,start-v.lastEnd));
                 v.total+=Math.min(strokeLimit,Math.max(0,end-start));
                 v.lastEnd=end;
+                if (!v.reached30 && v.total>=30000) {
+                    v.reached30=true;
+                    emit('Coloring active 30s', {...payload(v), active_seconds:Math.floor(v.total/1000)});
+                }
                 if (v.total-v.reported>=reportInterval) reportTime(v,'activity_checkpoint');
                 v.coveragePending=true;
                 if (coverageTimer===null && !v.milestone) {
                     coverageTimer=setTimeout(()=>{coverageTimer=null;checkCoverage(v);},5000);
                 }
+                // Keep the original visit even if the user switches pictures before the write commits.
+                if (!v.saved) return () => {
+                    if (v.saved) return;
+                    v.saved=true;
+                    emit('Artwork saved locally', payload(v));
+                };
             }
             function exportSnapshot(id, format) {
                 if(isPersonalPage(id)) return {personal:true,topic:personalInterestFor(id),format};
@@ -1524,8 +1535,9 @@ data-color="rgba(93,64,55,255)">
       }
       return;
     }
-    sgBehavior.painted(completed);
+    const onSaved=sgBehavior.painted(completed);
     coloringPending=true;sendColoringStarted();
+    return onSaved;
   }
   window.addEventListener('sg-umami-ready',sendColoringStarted);
 
@@ -1745,8 +1757,10 @@ data-color="rgba(93,64,55,255)">
       undo.push(gesture.before);
       if (undo.length > maxSteps()) undo.shift();
       redo = [];
-      notifyLayers();autoSaveCurrentPage();
-      trackCompletedColoring(gesture);
+      notifyLayers();
+      let onSaved;
+      try { onSaved=trackCompletedColoring(gesture); } catch (_) {}
+      autoSaveCurrentPage(onSaved);
     }
     gesture = null;
   }
