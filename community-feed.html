@@ -1,0 +1,168 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Community | Sacred Grace Coloring</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f4ec;color:#302529;font:15px/1.5 system-ui;overflow-wrap:anywhere;padding-bottom:calc(98px + env(safe-area-inset-bottom))}
+header{background:#1b365d;color:white;position:sticky;top:0;z-index:2}header div,main,nav{max-width:600px;margin:auto;padding:14px}header div,.row,nav,.actions,.sg-social-actions,.by{display:flex;align-items:center;gap:8px;justify-content:space-between}
+h1,h2,h3{font: bold 21px Georgia;margin:0}h1{font-size:18px}h2,h3{color:#1b365d;margin:10px 0 6px}
+a,button{color:inherit;text-decoration:none;cursor:pointer}button,input,textarea,select{font:inherit;border:1px solid #e6dfd5;background:white;border-radius:10px;padding:10px}
+button,nav a{font-weight:600;font-size:13px}button:hover,a:hover{color:#7a2e3a;background:#faf3eb}button:disabled{opacity:.65;cursor:default}
+section,article{background:white;border:1px solid #e6dfd5;border-radius:16px;padding:15px;margin-bottom:14px;box-shadow:0 3px 8px #44201006}
+#trigger,.filters button{border-radius:30px}#trigger{display:flex;align-items:center;justify-content:space-between;background:#f8f4ec;width:100%;color:#73575a;text-align:left;padding:11px 14px}
+.filters{justify-content:start;gap:5px}.filters button{padding:9px clamp(6px,2vw,15px);font-size:clamp(11px,3.3vw,14px)}
+[aria-pressed=true],button[type=submit]{color:white;background:#7a2e3a}
+small,.by,p[role=status]{color:#6e5f61;font-size:13px}p{margin:6px 0 12px;white-space:pre-line}p:empty{margin:0}label{display:block;margin:9px 0 5px}
+input:not([type=checkbox]),textarea,select{width:100%;font-size:16px}textarea{min-height:110px}
+.by{justify-content:start;line-height:1.4}.by strong{display:block;color:#302529;font-size:15px}
+.initial{display:grid;place-items:center;border-radius:50%;background:#f4e8df;color:#7a2e3a;font:bold 19px Georgia;min-width:40px;height:40px}
+article img{display:block;width:100%;max-height:65vh;object-fit:contain;margin:10px auto}
+.actions{border-top:1px solid #eee4da;margin-top:12px;padding-top:6px;gap:0;position:relative}
+.sg-social-actions{display:contents}.actions button,.actions a,nav a{display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px;border:0;min-height:44px;padding:3px;color:#67585a}
+.actions [aria-pressed=true],nav a.active{color:#7a2e3a;background:#f8eee9}
+.sg-social-note:not(:empty){position:absolute;top:100%;background:white;padding:4px;z-index:1}.actions:has(.sg-social-note:not(:empty)){margin-bottom:40px}
+svg{width:20px;height:20px;flex:none;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
+footer{position:fixed;bottom:0;background:white;width:100%;border-top:1px solid #e6dfd5;padding-bottom:env(safe-area-inset-bottom);z-index:2}nav{padding:6px}nav a{flex:1;flex-direction:column;font-size:11px;border-radius:10px}
+#more{display:block;margin:12px auto}[hidden]{display:none!important}
+@media(max-width:370px){.actions button,.actions a{font-size:11px;gap:2px}.actions svg{width:17px}section,article{padding:11px}}
+</style>
+<header><div><h1>Sacred Grace Community</h1><a href="profile.html" id="account">Sign in</a></div></header>
+<main>
+<p id="preview" hidden>Local preview · Sample posts only. Posting and sharing are off.</p>
+<section><button id="trigger" aria-expanded="false" aria-controls="panel">Share a prayer, reflection, or artwork…</button>
+<div id="panel" hidden><p><small>Approved posts are public. Leave out private details and photos of children.</small></p>
+<div class="row"><select id="kind" aria-label="Post type"><option value="post">Prayer or discussion</option><option value="artwork">Artwork</option></select><button id="sg-art-close">Cancel</button></div>
+<form hidden id="discussion"><label>Category<select id="category"><option>Prayer &amp; Reflection</option><option>General Discussion</option><option>Coloring &amp; Artwork</option><option>Jesus, Mary &amp; the Saints</option><option>Community Coloring Library</option></select></label>
+<label>Title<input required maxlength="120" id="subject"></label><label>Message<textarea required maxlength="3000" id="message"></textarea></label>
+<label><input type="checkbox" required> I agree to public sharing after review.</label><button type="submit">Submit for review</button></form>
+<form id="sg-art-form" class="sg-art-card" hidden>
+  <h3>Submit artwork</h3><p id="sg-art-quota"></p>
+  <label for="sg-art-slot">Upload slot</label><select id="sg-art-slot" required></select>
+  <label for="sg-art-title">Artwork title</label><input id="sg-art-title" required maxlength="120">
+  <label for="sg-art-subject">Subject, Scripture or saint (optional)</label><input id="sg-art-subject" maxlength="120">
+  <div id="sg-art-file-wrap"><label for="sg-art-file">Choose a JPG, PNG or WebP image</label><input id="sg-art-file" type="file" accept="image/jpeg,image/png,image/webp"></div>
+  <p id="sg-art-retry" hidden>A previously uploaded file is available in this slot. Submit its details to finish the upload.</p>
+  <label><input id="sg-art-rights" type="checkbox" required> I have permission to share this artwork publicly and agree to have it reviewed.</label>
+  <button id="sg-art-submit" type="submit" class="sg-art-primary">Submit for review</button>
+  <p>Five images per account for now. Contact the site owner to remove a submission or free a slot.</p>
+ </form>
+</div><p id="sg-art-status" role="status"></p></section>
+<div class="row filters"><button data-mode="all">All Posts</button><button data-mode="artwork">Artwork</button><button data-mode="post">Prayers &amp; Forum</button></div>
+<p id="notice" role="status"></p><div id="feed"></div><button id="more" hidden>Load more</button>
+<small>Manage your posts in <a href="community.html"><u>Community &amp; Forum</u></a> or visit the <a href="artwork.html"><u>original gallery</u></a>.</small>
+</main><footer><nav><a href="index.html">Home</a><a href="#all">Community</a><a href="#artwork">Artwork</a><a href="profile.html">Profile</a></nav></footer>
+<script>
+
+(()=>{let promise;const client=async()=>{if(!promise)promise=(async()=>{if(!window.supabase?.createClient){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('Could not load the membership service. Refresh to try again.'));};document.head.append(s);});}const c=window.supabase.createClient('https://avblqctnqrmxuqmingec.supabase.co','sb_publishable_NZCLotwV1pHL0Wx9R_v34g_9uG6ftRl',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});c.auth.onAuthStateChange((event)=>{if(event!=='INITIAL_SESSION')setTimeout(()=>window.dispatchEvent(new Event('sg-account-changed')),0);});return c;})().catch(e=>{promise=null;throw e;});return promise;};window.sgForumAccount={client,open:()=>{location.href='profile.html';}};})();
+
+
+/* Sacred Grace community interactions. No secret keys or external trackers. */
+(()=>{'use strict';
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+ const button=(text,fn)=>{const b=el('button',text,'sg-social-button');b.type='button';b.addEventListener('click',fn);return b;};
+ const base=()=>new URL('./',location.href);
+ const url=(kind,id)=>new URL((kind==='post'?'discussion.html':'artwork-detail.html')+'?id='+encodeURIComponent(String(id)),base()).href;
+ function pageUrl(file='index.html'){return new URL(file,base()).href;}
+ async function share(href,title){
+  if(navigator.share){try{await navigator.share({title,url:href});return;}catch(e){if(e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(href);window.alert('Link copied. You can paste it anywhere.');}catch{window.prompt('Copy this link to share:',href);}
+ }
+ function link(text,href,cls){const a=el('a',text,cls);a.href=href;return a;}
+ function shareButton(href,title,label='↗ Share'){return button(label,()=>share(href,title));}
+ const names={like:'👍 Like',love:'❤️ Love',amen:'🙏 Amen'};
+ // Render a reaction row. The database returns only totals and the viewer's own choice.
+ function reactions(client,kind,id,canInteract,onCount){const wrap=el('div',undefined,'sg-social-actions'),note=el('small','','sg-social-note');let busy=false,stats=null;
+  const controls=Object.entries(names).map(([key,label])=>{const b=button(label,async()=>{if(!canInteract){location.href=pageUrl('profile.html');return;}if(busy||!stats)return;busy=true;controls.forEach(x=>x.b.disabled=true);note.textContent='Saving…';try{const r=await client.rpc('sg_social_react',{p_kind:kind,p_id:String(id),p_reaction:stats.mine===key?null:key});if(r.error)throw r.error;await refresh();}catch(e){note.textContent=e.message||'Could not save reaction.';}finally{busy=false;controls.forEach(x=>x.b.disabled=!stats);}});b.disabled=true;b.setAttribute('aria-pressed','false');wrap.append(b);return {key,label,b};});
+  wrap.append(note);
+  async function refresh(){try{const r=await client.rpc('sg_social_stats',{p_kind:kind,p_id:String(id)});if(r.error)throw r.error;stats=r.data;for(const x of controls){decorate(x.b,x.key,Number(stats[x.key]||0));x.b.setAttribute('aria-pressed',String(stats.mine===x.key));x.b.disabled=busy;}note.textContent='';if(onCount)onCount(Number(stats.comments||0));}catch(e){stats=null;controls.forEach(x=>x.b.disabled=true);note.textContent='Reactions unavailable. Refresh to retry.';}}
+  refresh();return {node:wrap,refresh};
+ }
+window.SGSocial={url,share,reactions};})();
+const $=id=>document.getElementById(id),el=(tag,t)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;return e};
+const paths={like:'M6 21H2V10H6L11 2Q15 2 13 10H21Q23 10 20 21H6V10',love:'M12 21L3 12C-3 4 7 0 12 6C17 0 27 4 21 12Z',amen:'M12 2V22M5 8H19',comment:'M3 21L5 16A9 9 0 1 1 9 20Z',share:'M4 13V21H20V13M12 15V2M6 8L12 2L18 8',home:'M2 11L12 2L22 11M5 9V21H19V9',community:'M2 21Q2 11 10 13Q16 13 16 21M9 3A4 4 0 1 0 9.01 3M16 4Q22 8 16 11M18 14Q22 15 22 21',artwork:'M3 3H21V21H3ZM3 17L9 11L13 15L17 10L21 14M15 7H15.5',profile:'M12 3A4 4 0 1 0 12.01 3M4 21Q4 13 12 13T20 21'};
+function icon(key){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML='<path d="'+paths[key]+'"/>';return svg}
+function decorate(b,key,n){b.replaceChildren(icon(key),(key==='amen'?'Amen ':'')+n);b.setAttribute('aria-label',key+' '+n)}
+document.querySelectorAll('nav a').forEach(a=>a.prepend(icon(a.textContent.toLowerCase())));$('trigger').append(icon('artwork'));
+const demo=location.protocol==='file:',form=$('sg-art-form'),slot=$('sg-art-slot'),path=(id,n)=>id+'/art-'+n+'.jpg',status=m=>$('sg-art-status').textContent=m;
+let client,uid,profile=false,busy=false,revision=0,slots=new Map();
+ function selectSlot(){const s=slots.get(Number(slot.value));$('sg-art-file-wrap').hidden=!!s?.uploaded;$('sg-art-file').required=!!s&&!s.uploaded;$('sg-art-retry').hidden=!s?.uploaded;}
+ slot.onchange=selectSlot;
+ async function loadSlots(rev){const id=uid;const [rows,files]=await Promise.all([client.from('artwork_submissions').select('image_url').eq('user_id',id),client.storage.from('community-art').list(id,{limit:100})]);if(rows.error)throw rows.error;if(files.error)throw files.error;if(rev!==revision)return;const used=new Set(rows.data.map(x=>x.image_url)),uploaded=new Set(files.data.map(x=>x.name));slots=new Map();slot.replaceChildren();let count=0;for(let n=1;n<=5;n++){const name='art-'+n+'.jpg';if(used.has(path(id,n))){count++;continue;}const exists=uploaded.has(name);slots.set(n,{uploaded:exists});const opt=el('option',exists?'Slot '+n+' — finish previous upload':'Slot '+n+' — new image');opt.value=String(n);slot.append(opt);}form.hidden=!slots.size;$('sg-art-quota').textContent=count+' of 5 submission slots used.';selectSlot();if(!slots.size)status('Your five submission slots are full.');}
+ async function compress(file){if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024)throw Error('Choose a JPG, PNG or WebP image under 15 MB.');const bmp=await createImageBitmap(file);try{const scale=Math.min(1,1800/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);for(const q of [.88,.76,.64,.5]){const b=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',q));if(b&&b.size<=500000)return b;}throw Error('This image is too large after compression. Try a smaller image.');}finally{bmp.close();}}
+ form.onsubmit=async e=>{e.preventDefault();if(busy||!profile||!uid)return;const id=uid,n=Number(slot.value),s=slots.get(n),title=$('sg-art-title').value.trim(),subject=$('sg-art-subject').value.trim();if(!s||!title||!$('sg-art-rights').checked)return;busy=true;$('sg-art-submit').disabled=true;$('sg-art-close').disabled=true;$('trigger').disabled=true;$('kind').disabled=true;status('Submitting artwork…');try{const key=path(id,n);if(!s.uploaded){const blob=await compress($('sg-art-file').files[0]);const a=await client.auth.getSession();if(a.data.session?.user?.id!==id)throw Error('Please sign in again.');const u=await client.storage.from('community-art').upload(key,blob,{contentType:'image/jpeg',upsert:false});if(u.error)throw u.error;s.uploaded=true;}
+ const r=await client.from('artwork_submissions').insert({user_id:id,title,scripture_or_saint:subject||null,image_url:key});if(r.error)throw r.error;form.reset();await refresh();status('Artwork submitted for review. Thank you!');
+ }catch(e){const msg=e.message||'Try again.';await refresh();status('Could not finish submission: '+msg+' If your file uploaded, choose its existing slot to retry.',true);}finally{busy=false;for(const id of ['sg-art-submit','sg-art-close','trigger','kind'])$(id).disabled=false;}};
+
+async function refresh(){
+ const rev=++revision;form.hidden=true;$('discussion').hidden=true;status('');
+ if($('panel').hidden)return;
+ if($('kind').value==='post'){$('discussion').hidden=false;return}
+ try{status('Checking available slots…');await loadSlots(rev);if(rev===revision&&slots.size)status('')}catch{status('Could not check artwork slots. Close and try again.')}
+}
+$('trigger').onclick=()=>{
+ if(demo||!profile){location.href='profile.html';return}
+ $('panel').hidden=!$('panel').hidden;$('trigger').setAttribute('aria-expanded',String(!$('panel').hidden));refresh()
+};
+$('kind').onchange=refresh;$('sg-art-close').onclick=()=>$('trigger').click();
+$('discussion').onsubmit=async e=>{
+ e.preventDefault();if(!profile||busy||demo)return;
+ const title=$('subject').value.trim(),body=$('message').value.trim();
+ if(!title||!body)return status('Enter both a title and a message.');
+ busy=true;const controls=document.querySelectorAll('section button,#kind');controls.forEach(b=>b.disabled=true);
+ try{const r=await client.from('forum_posts').insert({user_id:uid,title,body,category:$('category').value});if(r.error)throw r.error;$('discussion').reset();status('Discussion submitted for review.')}
+ catch{status('Could not submit. Your draft is still here. Please try again.')}
+ finally{busy=false;controls.forEach(b=>b.disabled=false)}
+};
+let mode,epoch=0,sources,loading=false;
+const feed=$('feed'),more=$('more'),notice=$('notice');
+function card(r){
+ const a=el('article'),by=el('div'),name=r.profiles?.display_name||'Member',initial=el('span',Array.from(name.trim())[0]||'M'),meta=el('div');
+ by.className='by';initial.className='initial';meta.append(el('strong',name),[r.category||'Community Artwork',new Date(r.created_at).toLocaleDateString()].join(' · '));by.append(initial,meta);
+ const url=SGSocial.url(r.kind,r.id),link=el('a');if(!demo)link.href=url;
+ link.append(el('h2',r.title));const msg=r.body||r.scripture_or_saint||'';if(msg)link.append(el('p',msg.length>450?msg.slice(0,450)+'…':msg));
+ if(r.image_url){
+ const img=el('img'),fail=()=>img.replaceWith(el('p','Image unavailable. Tap to open artwork.'));img.alt=r.title;img.referrerPolicy='no-referrer';img.onerror=fail;link.append(img);
+ const observer=new IntersectionObserver(entries=>{if(!entries.some(x=>x.isIntersecting))return;observer.disconnect();client.storage.from('community-art').createSignedUrl(r.image_url,300).then(s=>{if(s.error)return fail();img.src=s.data.signedUrl}).catch(fail)},{rootMargin:'250px'});observer.observe(img);a.cleanup=()=>observer.disconnect()
+ }
+ const actions=el('div'),comments=el('a'),share=el('button','Share');actions.className='actions';share.prepend(icon('share'));decorate(comments,'comment',0);
+ if(demo){for(const key of ['like','love','amen']){const b=el('button');decorate(b,key,0);b.disabled=true;actions.append(b)}share.disabled=true}
+ else{comments.href=url+'#comments';share.onclick=()=>SGSocial.share(url,r.title);
+ const obs=new IntersectionObserver(entries=>{if(!entries.some(x=>x.isIntersecting))return;obs.disconnect();actions.prepend(SGSocial.reactions(client,r.kind,r.id,profile,n=>decorate(comments,'comment',n)).node)},{rootMargin:'180px'});obs.observe(actions);const clean=a.cleanup;a.cleanup=()=>{clean?.();obs.disconnect()}}
+ actions.append(comments,share);a.append(by,link,actions);return a
+}
+async function refill(s){
+ if(s.done||s.rows.length)return;
+ const art=s.kind==='artwork',fields=art?'image_url,scripture_or_saint':'body,category';
+ const r=await client.from(art?'artwork_submissions':'forum_posts').select('id,title,created_at,profiles(display_name),'+fields).eq('is_approved',true).order('created_at',{ascending:false}).order('id',{ascending:false}).range(s.offset,s.offset+7);
+ if(r.error)throw r.error;s.offset+=r.data.length;s.done=r.data.length<8;s.rows=r.data.map(row=>({...row,kind:s.kind}))
+}
+async function next(){
+ if(loading||!client)return;loading=true;more.disabled=true;notice.textContent='Loading…';const rev=epoch,streams=sources;
+ try{for(let i=0;i<8;i++){
+ await Promise.all(streams.map(refill));if(rev!==epoch)return;
+ const source=streams.filter(s=>s.rows.length).sort((a,b)=>Date.parse(b.rows[0].created_at)-Date.parse(a.rows[0].created_at))[0];
+ if(!source)break;feed.append(card(source.rows.shift()))
+ }
+ notice.textContent=feed.children.length?'':'No approved posts here yet.';more.hidden=streams.every(s=>s.done&&!s.rows.length);more.textContent='Load more'
+ }catch{if(rev===epoch){notice.textContent='Could not load posts. Please try again.';more.hidden=false;more.textContent='Retry'}}
+ finally{if(rev===epoch){loading=false;more.disabled=false}}
+}
+function reset(){
+ epoch++;loading=false;mode=['#artwork','#post'].includes(location.hash)?location.hash.slice(1):'all';
+ for(const a of feed.children)a.cleanup?.();feed.replaceChildren();more.hidden=true;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash===(mode==='artwork'?'#artwork':'#all')));
+ sources=(mode==='all'?['post','artwork']:[mode]).map(kind=>({kind,offset:0,rows:[]}));
+ if(demo){for(const s of sources)feed.append(card({kind:s.kind,created_at:new Date(),category:s.kind==='post'?'Prayer & Reflection':null,title:s.kind==='post'?'A prayer for a new beginning':'The Rosary Garden',body:s.kind==='post'?'Lord, help me make room for a quiet moment with you today.':'Artwork preview · Open on the site to see member drawings.',profiles:{display_name:'Sacred Grace'}}));return}
+ next()
+}
+more.onclick=next;document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>location.hash=b.dataset.mode);
+window.onhashchange=()=>{reset();window.scrollTo(0,0)};
+async function start(){
+ if(demo){$('preview').hidden=false;$('trigger').disabled=true;reset();return}
+ try{client=await sgForumAccount.client();const a=await client.auth.getSession();uid=a.data.session?.user?.id;
+ if(uid){const p=await client.from('profiles').select('id').eq('id',uid).maybeSingle();profile=!!p.data;$('account').textContent=profile?'Profile':'Complete profile'}
+ reset()
+ }catch{notice.textContent='Community unavailable. Refresh to try again.'}
+}
+window.addEventListener('sg-account-changed',async()=>{if(client&&(await client.auth.getSession()).data.session?.user?.id!==uid)location.reload()});
+start()
+</script></html>
