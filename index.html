@@ -409,6 +409,16 @@ body #canvas-container {bottom:260px;}
 #farmsie-menu .sg-prayer-source {margin:13px 0 0!important;font:12px/1.5 system-ui,sans-serif!important;color:#75665c!important;}
 @media(max-width:400px) {#farmsie-menu .sg-devotions {padding:17px 12px;}#farmsie-menu .sg-prayer-body {padding:14px 12px;}}
 </style>
+<style>
+html {background:#faf7f2}
+html.sg-starting body {visibility:hidden!important}
+html.sg-starting::after {content:"Sacred Grace";position:fixed;inset:0;display:grid;place-items:center;background:#faf7f2;color:#1e3a5f;font:700 24px Georgia,serif;z-index:2147483647}
+body:has(#farmsie-menu:not([hidden])) > :is(header,footer,#canvas-container,#farmsie-tools) {visibility:hidden}
+</style>
+<script>
+document.documentElement.classList.add('sg-starting');
+document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('sg-starting'),{once:true});
+</script>
 </head>
 <body>
     <header>
@@ -651,13 +661,9 @@ data-color="rgba(93,64,55,255)">
         let maskHeight = 0;
 
         function buildBoundaryMask() {
-            const offscreen = document.createElement('canvas');
-            offscreen.width = baseImage.width;
-            offscreen.height = baseImage.height;
-            const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
-            offCtx.drawImage(baseImage, 0, 0);
-
-            const imgData = offCtx.getImageData(0, 0, offscreen.width, offscreen.height);
+            // The editor canvas still contains only line art before restoring progress.
+            const imgData = ctx.getImageData(0,0,canvas.width,canvas.height);
+            window.farmsieSetOriginal(imgData);
             const data = imgData.data;
             const width = imgData.width;
             const height = imgData.height;
@@ -1221,7 +1227,7 @@ data-color="rgba(93,64,55,255)">
             catch { alert('Could not download. Try opening Sacred Grace Coloring in your browser.'); }
         };
 
-        loadBookPage(currentPage, hasRequestedPage ? 'direct_link' : 'automatic');
+        // The gallery does not need a full editor canvas until a picture is opened.
     </script>
 
 <style>
@@ -1312,7 +1318,7 @@ data-color="rgba(93,64,55,255)">
     layers=stack;layers.render(ctx);undo=[];redo=[];notifyLayers();
   };
   window.farmsieSerializeLayers = () => layers?.serialize();
-  window.farmsieBeforePageChange = () => {cancelStroke();touches.clear();pinch=null;cancelFloating();layers=null;notifyLayers();};
+  window.farmsieBeforePageChange = () => {cancelStroke();touches.clear();pinch=null;cancelFloating();layers=null;originalPixels=null;undo=[];redo=[];notifyLayers();};
   function beginChange() {
     undo.push(snapshot());
     if (undo.length > maxSteps()) undo.shift();
@@ -1590,13 +1596,20 @@ data-color="rgba(93,64,55,255)">
   function stroke(from, to) {
     if (!pageReady || !layers?.active?.visible || !gesture) return;
     const mode=gesture.tool;
-    const target=activeContext(),image=target.getImageData(0,0,art.width,art.height),d=image.data;
+    const target=activeContext();
     const keepLines=!pageDetails[currentPage]?.importId;
     const original=originalPixels.data;
     const size=Number(tools.querySelector('#farmsie-brush-size').value);
     const opacity=Number(tools.querySelector('#farmsie-brush-opacity').value)/100;
     // Scale against the actual displayed image, retaining a useful footprint at high zoom.
     const radius=toolRadius(mode,size,art.width,art.clientWidth||stage.clientWidth,zoom);
+    // Read only the stroke bounds. Smudge can sample up to 0.7 radii farther.
+    const margin=Math.ceil(radius*(mode==='smudge'?1.7:1))+2;
+    const x0=Math.max(0,Math.floor(Math.min(from.x,to.x))-margin);
+    const y0=Math.max(0,Math.floor(Math.min(from.y,to.y))-margin);
+    const w=Math.min(art.width,Math.ceil(Math.max(from.x,to.x))+margin+1)-x0;
+    const h=Math.min(art.height,Math.ceil(Math.max(from.y,to.y))+margin+1)-y0;
+    const image=target.getImageData(x0,y0,w,h),d=image.data;
     const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy);
     const count=Math.max(1,Math.ceil(length/Math.max(.5,radius/3)));
     if(!gesture.coverage)gesture.coverage=new Float32Array(art.width*art.height);
@@ -1606,22 +1619,22 @@ data-color="rgba(93,64,55,255)">
       for(let y=Math.max(0,Math.floor(cy-radius));y<=Math.min(art.height-1,Math.ceil(cy+radius));y++){
         for(let x=Math.max(0,Math.floor(cx-radius));x<=Math.min(art.width-1,Math.ceil(cx+radius));x++){
           const distance=Math.hypot(x-cx,y-cy);if(distance>radius)continue;
-          const n=y*art.width+x,k=n*4;
+          const n=y*art.width+x,base=n*4,k=((y-y0)*w+x-x0)*4;
           if(smudge){
             const reach=Math.min(radius*.7,length);
             const sx=Math.max(0,Math.min(art.width-1,Math.round(x-(length?dx/length*reach:0))));
             const sy=Math.max(0,Math.min(art.height-1,Math.round(y-(length?dy/length*reach:0))));
-            const source=(sy*art.width+sx)*4,b=.85*opacity*Math.sqrt(1-distance/radius);
+            const source=((sy-y0)*w+sx-x0)*4,sourceBase=(sy*art.width+sx)*4,b=.85*opacity*Math.sqrt(1-distance/radius);
             // Paint contains the original outline's shading. Never pick up or
             // alter outline pixels, including their antialiased gray edges.
             // This mask comes from the ORIGINAL, so user-painted black still blends.
-            if(keepLines && (Math.min(original[k],original[k+1],original[k+2])<250 ||
-              Math.min(original[source],original[source+1],original[source+2])<250))continue;
+            if(keepLines && (Math.min(original[base],original[base+1],original[base+2])<250 ||
+              Math.min(original[sourceBase],original[sourceBase+1],original[sourceBase+2])<250))continue;
             const a=d[k+3]/255,sa=smudge[source+3]/255,out=a*(1-b)+sa*b;
             for(let c=0;c<3;c++){
               // Remove any near-white paper shading from the carried pigment,
               // then reapply the destination's original shading in place.
-              const carried=keepLines?Math.min(255,smudge[source+c]*255/original[source+c])*original[k+c]/255:smudge[source+c];
+              const carried=keepLines?Math.min(255,smudge[source+c]*255/original[sourceBase+c])*original[base+c]/255:smudge[source+c];
               d[k+c]=out?Math.round((d[k+c]*a*(1-b)+carried*sa*b)/out):0;
             }
             d[k+3]=Math.round(out*255);continue;
@@ -1640,19 +1653,21 @@ data-color="rgba(93,64,55,255)">
           const ink=Math.min(1,(amount-previous)/Math.max(.0001,1-previous));
           if(mode==='erase'){d[k+3]=Math.round(d[k+3]*(1-ink));continue;}
           const a=d[k+3]/255,out=ink+a*(1-ink);
-          const beforeVisible=[0,1,2].map(c=>Math.round(d[k+c]*a+original[k+c]*(1-a)));
+          const beforeVisible=[0,1,2].map(c=>Math.round(d[k+c]*a+original[base+c]*(1-a)));
           for(let c=0;c<3;c++){
-            const visible=d[k+c]*a+original[k+c]*(1-a);
-            const color=mode==='highlighter'?visible*selectedColor[c]/255:(keepLines?selectedColor[c]*original[k+c]/255:selectedColor[c]);
+            const visible=d[k+c]*a+original[base+c]*(1-a);
+            const color=mode==='highlighter'?visible*selectedColor[c]/255:(keepLines?selectedColor[c]*original[base+c]/255:selectedColor[c]);
             d[k+c]=Math.round((color*ink+d[k+c]*a*(1-ink))/out);
           }
           d[k+3]=Math.round(out*255);
           const afterAlpha=d[k+3]/255;
-          if([0,1,2].some(c=>Math.round(d[k+c]*afterAlpha+original[k+c]*(1-afterAlpha))!==beforeVisible[c]))gesture.inkChanged=true;
+          if([0,1,2].some(c=>Math.round(d[k+c]*afterAlpha+original[base+c]*(1-afterAlpha))!==beforeVisible[c]))gesture.inkChanged=true;
         }
       }
     }
-    target.putImageData(image,0,0);layers.render(ctx);
+    target.putImageData(image,x0,y0);
+    ctx.save();ctx.beginPath();ctx.rect(x0,y0,w,h);ctx.clip();
+    try { layers.render(ctx); } finally { ctx.restore(); }
     if(mode!=='erase')window.farmsieHaptics?.pulse();
   }
 
@@ -1776,14 +1791,9 @@ data-color="rgba(93,64,55,255)">
   art.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
 
   // Capture original pixels whenever a new coloring-book image loads.
-  function refreshOriginal() {
-    if (!baseImage.complete || !baseImage.naturalWidth) return;
+  window.farmsieSetOriginal = pixels => {
     cancelFloating(false);
-    const temp = document.createElement('canvas');
-    temp.width = baseImage.naturalWidth; temp.height = baseImage.naturalHeight;
-    const tctx = temp.getContext('2d', { willReadFrequently: true });
-    tctx.drawImage(baseImage, 0, 0);
-    originalPixels = tctx.getImageData(0,0,temp.width,temp.height);
+    originalPixels = pixels;
     undo = []; redo = []; gesture = null; pinch = null; touches.clear();
     if (pendingInsert) {
       pendingInsert = null; mode = 'brush';
@@ -1792,8 +1802,6 @@ data-color="rgba(93,64,55,255)">
     }
     zoom = 1; panX = 0; panY = 0; rotation = 0; renderView();
   }
-  baseImage.addEventListener('load', refreshOriginal);
-  if (baseImage.complete && baseImage.naturalWidth) refreshOriginal();
   renderView();
 })();
 </script>
@@ -2016,44 +2024,7 @@ data-color="rgba(93,64,55,255)">
 
     const menu = document.getElementById('farmsie-menu');
 
-    const grid = document.getElementById('farmsie-picture-grid');
-
-    for (const number of Object.keys(pageImages).map(Number)) {
-
-        const card = document.createElement('button');
-
-        card.type = 'button';
-        card.className = 'farmsie-picture-card';
-
-        const picture = document.createElement('img');
-
-        picture.src = pageImages[number];
-        picture.alt = pageDetails[number].name;
-
-        const title = document.createElement('span');
-        title.textContent = pageDetails[number].name;
-
-        const free = document.createElement('span');
-        free.className = 'farmsie-free';
-        free.textContent = 'FREE';
-
-        card.appendChild(picture);
-        card.appendChild(title);
-        card.appendChild(free);
-
-        card.addEventListener('click', function() {
-
-            currentPage = number;
-
-            loadBookPage(number, 'gallery');
-
-            menu.hidden = true;
-
-        });
-
-        grid.appendChild(card);
-    }
-
+    // The book library builds lazy thumbnails only for the visible collection.
     const header = document.querySelector('header');
 
     // Keep old navigation code, but hide its buttons.
@@ -2073,13 +2044,6 @@ data-color="rgba(93,64,55,255)">
     });
 
     header.insertBefore(menuButton, header.firstElementChild);
-
-    document.getElementById('farmsie-back-btn')
-        .addEventListener('click', function() {
-
-            menu.hidden = true;
-
-        });
 
 })();
 </script>
@@ -2150,7 +2114,7 @@ data-color="rgba(93,64,55,255)">
         grid.innerHTML = '';
 
         back.textContent = backText;
-        back.onclick = backAction;
+        back.onclick = isHome ? backAction : () => history.state?.sgNav?.parent ? history.back() : backAction();
     }
 
     function createCard(title, subtitle, image, action) {
@@ -2516,6 +2480,7 @@ return;
 
     // SCREEN 2: BOOKS
     function showBooks(category) {
+        rememberScreen('books',category.id);
 
         prepareScreen(
             category.name,
@@ -2540,6 +2505,7 @@ return;
 
     // SCREEN 3: PICTURES
     function showPictures(book) {
+        rememberScreen('pictures',books.indexOf(book));
 
         prepareScreen(
             book.title,
@@ -2597,6 +2563,8 @@ book.pages.forEach((pageNumber, index) => {
     }
     function updateSearch() {
         const query = search.value.trim();
+        if (!restoring && !menu.hidden && query && history.state?.sgNav?.view!=='search') rememberScreen('search');
+        if (!restoring && !menu.hidden && !query && history.state?.sgNav?.view==='search') history.back();
         results.replaceChildren();
         results.hidden = !query;
         grid.hidden = !!query;
@@ -2624,15 +2592,70 @@ book.pages.forEach((pageNumber, index) => {
 
     // Allow the editor's More menu to open the same private upload section.
     window.sgShowPersonalPages=()=>{
-        search.value='';updateSearch();
-        showCategories();menu.hidden=false;
+        if (menu.hidden && history.state?.sgNav?.view==='editor') {
+            openPersonalAfterBack=true;
+            history.back();
+            return;
+        }
+        menu.hidden=false;
         document.getElementById('sg-personal-pages').scrollIntoView({block:'start'});
         document.getElementById('sg-personal-drop').focus({preventScroll:true});
     };
-    // Begin at the category selection screen.
+    // Keep browser Back aligned with the gallery. Never add an exit barrier at home.
+    let restoring=false, openPersonalAfterBack=false;
+    const home={view:'home',parent:false};
+    function rememberScreen(view,id=null) {
+        if (restoring) return;
+        history.pushState({...history.state,sgNav:{view,id,parent:true}},'');
+    }
+    function restoreScreen(nav) {
+        restoring=true;
+        try {
+            if(nav.view==='editor' && (pageImages[nav.id] || personalPages.has(nav.id))) {
+                if(!pageLoadGeneration || currentPage!==nav.id) loadBookPage(nav.id,'navigation');
+                menu.hidden=true;
+                return;
+            }
+            const fromEditor=menu.hidden;
+            menu.hidden=false;
+            document.querySelectorAll('#farmsie-tools details[open]').forEach(d=>d.open=false);
+            if(nav.view==='search' && search.value.trim()) return;
+            // The list stays mounted behind the editor, including the user's scroll position.
+            if(fromEditor && (nav.view==='pictures'||nav.view==='books') && !menu.classList.contains('sg-home')) return;
+            search.value='';updateSearch();
+            const category=categories.find(c=>c.id===nav.id);
+            if(nav.view==='books' && category) showBooks(category);
+            else if(nav.view==='pictures' && books[nav.id]) showPictures(books[nav.id]);
+            else showCategories();
+        } finally {restoring=false;}
+    }
+    window.addEventListener('popstate',e=>{
+        if(!e.state?.sgNav) return;
+        restoreScreen(e.state.sgNav);
+        if(openPersonalAfterBack) {
+            if(e.state.sgNav.parent) {history.back();return;}
+            openPersonalAfterBack=false;
+            window.sgShowPersonalPages();
+        }
+    });
+    new MutationObserver(()=>{
+        if(menu.hidden) {
+            if(!pageLoadGeneration) loadBookPage(currentPage,hasRequestedPage?'direct_link':'automatic');
+            if(history.state?.sgNav?.view!=='editor') rememberScreen('editor',currentPage);
+        } else if(history.state?.sgNav?.view==='editor' && history.state.sgNav.parent) {
+            history.back();
+        }
+    }).observe(menu,{attributes:true,attributeFilter:['hidden']});
+    const initial=history.state?.sgNav;
     showCategories();
-    if (requestedPage !== null && new URLSearchParams(location.search).get("from") === "history" && Object.prototype.hasOwnProperty.call(pageImages, requestedPage)) menu.hidden = true;
-
+    if(initial) restoreScreen(initial);
+    else {
+        history.replaceState({...history.state,sgNav:home},'');
+        if(hasRequestedPage) {
+            loadBookPage(currentPage,'direct_link');
+            menu.hidden=true;
+        }
+    }
 
 })();
 </script>
