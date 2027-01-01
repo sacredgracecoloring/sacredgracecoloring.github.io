@@ -170,7 +170,13 @@ async function next(){
  try{for(let i=0;i<8;i++){
  await Promise.all(streams.map(refill));if(rev!==epoch)return;
  const source=streams.filter(s=>s.rows.length).sort((a,b)=>Date.parse(b.rows[0].created_at)-Date.parse(a.rows[0].created_at))[0];
- if(!source)break;feed.append(card(source.rows.shift()))
+ if(!source)break;
+ const current=source.rows.shift();
+ feed.append(card(current));
+ if(!source.markedSeen){
+  source.markedSeen=true;
+  try{localStorage.setItem('sg-feed-seen-v1:'+source.kind,String(current.id))}catch{}
+ }
  }
  notice.textContent=feed.children.length?'':'No approved posts here yet.';more.hidden=streams.every(s=>s.done&&!s.rows.length);more.textContent='Load more'
  }catch{if(rev===epoch){notice.textContent='Could not load posts. Please try again.';more.hidden=false;more.textContent='Retry'}}
