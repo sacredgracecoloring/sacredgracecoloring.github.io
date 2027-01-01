@@ -23,9 +23,40 @@ svg{width:20px;height:20px;flex:none;stroke:currentColor;stroke-width:1.8;fill:n
 footer{position:fixed;bottom:0;background:white;width:100%;border-top:1px solid #e6dfd5;padding-bottom:env(safe-area-inset-bottom);z-index:2}nav{padding:6px}nav a{flex:1;flex-direction:column;font-size:11px;border-radius:10px}
 #more{display:block;margin:12px auto}[hidden]{display:none!important}
 @media(max-width:370px){.actions button,.actions a{font-size:11px;gap:2px}.actions svg{width:17px}section,article{padding:11px}}
+#room{overflow:hidden;padding:0 13px 10px}
+#room .banner{background:#1b365d;color:white;margin:0 -13px 10px;padding:12px}
+#room h2{color:white;margin:0;font-size:17px}
+#badge,.feature a{font-size:12px;white-space:nowrap;padding:6px 10px;border-radius:24px;background:#455d7e;color:white}
+#badge.on{background:#b41d28}
+#screen iframe{width:100%;aspect-ratio:16/9;min-height:200px;border:0;display:block;margin-bottom:6px}
+#room .feature{background:#f8f4ec;padding:10px;margin:8px 0;border-radius:10px;font-size:13px}
+.feature small{display:block;color:#7a2e3a}.feature a{background:#7a2e3a;font-weight:bold}
+#room summary,#youtube{cursor:pointer;color:#7a2e3a;font-weight:600;font-size:14px}
+#messages{max-height:245px;overflow:auto;overscroll-behavior:contain}
+#messages p{padding:8px;background:#f8f4ec;border-radius:9px}
+#messages button{padding:5px;margin:5px}
+#sendChat input{min-width:0}
 </style>
 <header><div><h1>Sacred Grace Community</h1><a href="profile.html" id="account">Sign in</a></div></header>
-<main>
+<main><section id="room" hidden aria-labelledby="roomTitle">
+ <div class="row banner"><h2 id="roomTitle">Color, Pray &amp; Grow Together</h2><strong id="badge">Offline</strong></div>
+ <div id="watch" hidden>
+  <div id="screen"></div>
+  <div class="row"><a id="youtube" target="_blank" rel="noopener">Watch on YouTube ↗</a><button id="joinChat">Join chat</button></div>
+  <div id="chat" hidden>
+   <p><small>Members only. A host reviews messages before other members see them. Leave out personal details.</small></p>
+   <div id="messages" role="log" aria-label="Room messages"></div>
+   <form id="sendChat" class="row"><input id="words" aria-label="Chat message" maxlength="280" placeholder="Share a prayer…" required><button type="submit">Send</button></form>
+  </div>
+ </div>
+ <div class="row feature"><div><small>Featured today</small><strong>Sacred Grace Coloring Club</strong></div><a href="https://sacred-grace-coloring.subscribepage.io/" target="_blank" rel="noopener noreferrer">Get free pack</a></div>
+ <details id="host" hidden><summary>Host controls</summary>
+ <form id="go"><label>YouTube Live link or video ID<input id="video" autocomplete="off" required></label><button type="submit">Open room</button></form>
+ <button id="finish" hidden>Close room</button>
+ <p><small>Start broadcasting on YouTube first. Opening the room marks it live for up to three hours. Close it when you finish. Join chat to review messages.</small></p></details>
+ <p id="liveNote" role="status"></p>
+</section>
+
 <p id="preview" hidden>Local preview · Sample posts only. Posting and sharing are off.</p>
 <section><button id="trigger" aria-expanded="false" aria-controls="panel">Share a prayer, reflection, or artwork…</button>
 <div id="panel" hidden><p><small>Approved posts are public. Leave out private details and photos of children.</small></p>
@@ -106,7 +137,7 @@ $('discussion').onsubmit=async e=>{
  e.preventDefault();if(!profile||busy||demo)return;
  const title=$('subject').value.trim(),body=$('message').value.trim();
  if(!title||!body)return status('Enter both a title and a message.');
- busy=true;const controls=document.querySelectorAll('section button,#kind');controls.forEach(b=>b.disabled=true);
+ busy=true;const controls=document.querySelectorAll('section:not(#room) button,#kind');controls.forEach(b=>b.disabled=true);
  try{const r=await client.from('forum_posts').insert({user_id:uid,title,body,category:$('category').value});if(r.error)throw r.error;$('discussion').reset();status('Discussion submitted for review.')}
  catch{status('Could not submit. Your draft is still here. Please try again.')}
  finally{busy=false;controls.forEach(b=>b.disabled=false)}
@@ -156,11 +187,110 @@ function reset(){
 }
 more.onclick=next;document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>location.hash=b.dataset.mode);
 window.onhashchange=()=>{reset();window.scrollTo(0,0)};
+function youtubeId(value){
+ const s=value.trim(),valid=x=>/^[A-Za-z0-9_-]{11}$/.test(x||'')?x:'';
+ if(valid(s))return s;
+ try{
+  const u=new URL(s);
+  if(u.protocol!=='https:')return '';
+  if(u.hostname==='youtu.be')return valid(u.pathname.slice(1));
+  if(!['youtube.com','www.youtube.com','m.youtube.com'].includes(u.hostname))return '';
+  if(u.pathname==='/watch')return valid(u.searchParams.get('v'));
+  return valid(u.pathname.match(/^\/(?:live|embed)\/([^/]+)\/?$/)?.[1])
+ }catch{return ''}
+}
+async function initLive(){
+ if(demo||!client)return;
+ const note=text=>$('liveNote').textContent=text;
+ let admin=false,room,channel,timer,active=false,writing=false,seq=0,feedSeq=0,watcher;
+ if(uid){
+  const result=await client.from('sg_admins').select('user_id').eq('user_id',uid).maybeSingle();
+  admin=!!result.data&&!result.error
+ }
+ function leave(){
+  if(channel)client.removeChannel(channel);channel=null;feedSeq++;
+  $('chat').hidden=true;$('joinChat').textContent=profile?'Join chat':'Sign in for chat';
+  $('messages').replaceChildren();$('words').value=''
+ }
+ async function loadChat(){
+  if(!channel||!active)return;
+  const rev=++feedSeq,box=$('messages');
+  const r=await client.from('sg_live_chat').select('id,display_name,message,approved,created_at').eq('session_id',room.session_id).order('created_at',{ascending:false}).limit(60);
+  if(rev!==feedSeq)return;
+  if(r.error){note('Chat unavailable. Rejoin to retry.');return}
+  const follow=box.scrollHeight-box.scrollTop-box.clientHeight<40;
+  box.replaceChildren();
+  for(const m of r.data.reverse()){
+   const p=el('p');p.append(el('strong',m.display_name+' '),m.message);
+   if(admin){
+    if(!m.approved){p.append(el('small',' · Pending '));const ok=el('button','Approve');ok.onclick=()=>act('approve',m.id);p.append(ok)}
+    const remove=el('button','Remove');remove.onclick=()=>{if(confirm('Remove this chat message?'))act('remove',m.id)};p.append(remove)
+   }
+   box.append(p)
+  }
+  if(!r.data.length)box.append(el('small','No messages yet.'));
+  if(follow)box.scrollTop=box.scrollHeight
+ }
+ async function sync(){
+  const rev=++seq;
+  const result=await client.from('sg_live_room').select('session_id,video,ends_at').eq('id',1).single();
+  if(rev!==seq)return;
+  if(result.error||!result.data){
+   if(!room){$('room').hidden=!admin;if(admin)note('Live room unavailable. Check the Supabase setup.')}
+   return
+  }
+  const data=result.data,remaining=Date.parse(data.ends_at)-Date.now(),open=!!youtubeId(data.video||'')&&remaining>0;
+  if(room?.session_id===data.session_id&&active===open)return;
+  room=data;active=open;clearTimeout(timer);leave();note('');
+  $('room').hidden=!open&&!admin;$('host').hidden=!admin;$('go').hidden=open;$('finish').hidden=!open;
+  $('watch').hidden=!open;$('badge').textContent=open?'● LIVE':'Offline';$('badge').classList.toggle('on',open);
+  $('screen').replaceChildren();
+  if(open){
+   const frame=el('iframe');frame.title='Sacred Grace Live';frame.src='https://www.youtube.com/embed/'+data.video;frame.allow='encrypted-media; picture-in-picture';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
+   $('screen').append(frame);$('youtube').href='https://www.youtube.com/watch?v='+data.video;
+   timer=setTimeout(()=>{active=false;leave();$('watch').hidden=true;$('screen').replaceChildren();$('room').hidden=!admin;$('badge').textContent='Offline';$('badge').classList.toggle('on',false);$('go').hidden=false;$('finish').hidden=true;sync()},remaining+100)
+  }
+ }
+ async function act(action_name,content=''){
+  if(writing||!room)return;
+  writing=true;note('Saving…');
+  try{
+   const result=await client.rpc('sg_live_action',{action_name,room_id:room.session_id,content});
+   if(result.error)throw result.error;
+   if(action_name==='send'){$('words').value='';note(admin?'Sent.':'Sent for review.')}
+   else note('');
+   if(action_name==='start'||action_name==='end')await sync();
+   else await loadChat()
+  }catch(e){note(e.message||'Please retry.')}finally{writing=false}
+ }
+ $('go').onsubmit=e=>{e.preventDefault();const id=youtubeId($('video').value);if(!id)return note('Paste a YouTube watch or live link, or the 11-character video ID.');act('start',id)};
+ $('finish').onclick=()=>{if(confirm('Close the room for everyone? This leaves your YouTube broadcast running.'))act('end')};
+ $('sendChat').onsubmit=e=>{e.preventDefault();const msg=$('words').value.trim();if(msg&&active&&channel)act('send',msg)};
+ $('joinChat').onclick=()=>{
+  if(!profile){location.href='profile.html';return}
+  if(channel){leave();return}
+  if(!active)return;
+  $('chat').hidden=false;$('joinChat').textContent='Leave chat';
+  const current=client.channel('sg-chat-'+room.session_id);
+  channel=current;
+  current.on('postgres_changes',{event:'*',schema:'public',table:'sg_live_chat'},loadChat).subscribe(state=>{
+   if(channel!==current)return;
+   if(state==='SUBSCRIBED')loadChat();
+   if(['CHANNEL_ERROR','TIMED_OUT'].includes(state))note('Chat disconnected. Leave and rejoin to reconnect.')
+  });loadChat()
+ };
+ await sync();
+ if(room){
+  watcher=client.channel('sg-room').on('postgres_changes',{event:'UPDATE',schema:'public',table:'sg_live_room'},sync).subscribe(state=>{if(state==='SUBSCRIBED')sync()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync().then(loadChat)})
+ }
+}
+
 async function start(){
  if(demo){$('preview').hidden=false;$('trigger').disabled=true;reset();return}
  try{client=await sgForumAccount.client();const a=await client.auth.getSession();uid=a.data.session?.user?.id;
  if(uid){const p=await client.from('profiles').select('id').eq('id',uid).maybeSingle();profile=!!p.data;$('account').textContent=profile?'Profile':'Complete profile'}
- reset()
+ reset();initLive().catch(()=>{})
  }catch{notice.textContent='Community unavailable. Refresh to try again.'}
 }
 window.addEventListener('sg-account-changed',async()=>{if(client&&(await client.auth.getSession()).data.session?.user?.id!==uid)location.reload()});
